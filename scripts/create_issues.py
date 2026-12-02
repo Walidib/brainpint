@@ -1,18 +1,19 @@
 #!/usr/bin/env python3
 """Create GitHub milestones and issues from docs/backlog.md.
 
-Each epic becomes a milestone (with the epic's *Target* date as its due date)
-and each task becomes an issue in that milestone. Issues whose title already
-exists are skipped, so the script is safe to run again after editing the
-backlog. With --project, new issues are added to that GitHub project and given
-a Status: "Backlog" by default, or "Ready" for the task IDs passed to --ready.
+Each epic becomes a milestone (with the epic's *Target* date as its due
+date) and each task becomes an issue in that milestone. Issues whose
+title already exists are skipped, so the script is safe to run again
+after editing the backlog. With --project, new issues are added to that
+GitHub project and given a Status: "Backlog" by default, or "Ready" for
+the task IDs passed to --ready.
 
 Usage (from the repository root):
     python3 scripts/create_issues.py --dry-run
-    python3 scripts/create_issues.py --project "Brainpint" --ready BP-001 BP-002
+    python3 scripts/create_issues.py --project Brainpint --ready BP-001
 
-Requires the GitHub CLI (`gh`), signed in. Adding issues to a project also
-needs the project scope: `gh auth refresh -s project`.
+Requires the GitHub CLI (`gh`), signed in. Adding issues to a project
+also needs the project scope: `gh auth refresh -s project`.
 """
 
 from __future__ import annotations
@@ -37,7 +38,17 @@ DONE_RE = re.compile(r"^\s+\*Done when:\* (.+)$")
 
 @dataclass
 class Task:
-    """One backlog task, as read from docs/backlog.md."""
+    """One backlog task, as read from docs/backlog.md.
+
+    Attributes:
+        key (str): The task ID, for example "BP-001".
+        name (str): The task's short name, for example "Project setup".
+        description (str): The text after the name on the task's line.
+        epic (str): The epic heading the task sits under, which is also
+            its milestone title.
+        details (list[str]): The task's indented bullet points, if any.
+        done_when (str): The text of its "Done when" line.
+    """
 
     key: str
     name: str
@@ -48,12 +59,21 @@ class Task:
 
     @property
     def title(self) -> str:
-        """The issue title: task ID and name, for example 'BP-001 Project setup'."""
+        """The issue title, for example "BP-001 Project setup".
+
+        Returns:
+            str: The task ID and name.
+        """
         return f"{self.key} {self.name}"
 
     @property
     def body(self) -> str:
-        """The issue description: the task text, any detail bullets, 'Done when' and its epic."""
+        """The issue description, in GitHub Markdown.
+
+        Returns:
+            str: The task text, its details as a checklist, its "Done
+                when" line and the epic it belongs to.
+        """
         parts = [self.description]
         if self.details:
             parts.append("\n".join(f"- [ ] {detail}" for detail in self.details))
@@ -63,9 +83,18 @@ class Task:
 
 
 def parse_backlog(text: str) -> tuple[list[Task], dict[str, str]]:
-    """Read every epic, its target date and its tasks from the backlog text.
+    """Read every epic, its target date and its tasks from the backlog.
 
-    Stops with an error if a task sits outside an epic or has no 'Done when' line.
+    Args:
+        text (str): The contents of docs/backlog.md.
+
+    Returns:
+        tuple[list[Task], dict[str, str]]: The tasks in backlog order,
+            and each epic's target date ("YYYY-MM-DD") by epic title.
+
+    Raises:
+        SystemExit: If a task sits outside an epic or has no "Done
+            when" line.
     """
     tasks: list[Task] = []
     targets: dict[str, str] = {}
@@ -91,7 +120,18 @@ def parse_backlog(text: str) -> tuple[list[Task], dict[str, str]]:
 
 
 def gh(*args: str) -> str:
-    """Run a GitHub CLI command and return its output, stopping the script if it fails."""
+    """Run a GitHub CLI command and return what it printed.
+
+    Args:
+        *args (str): The arguments after `gh`, for example "issue",
+            "list".
+
+    Returns:
+        str: The command's standard output.
+
+    Raises:
+        SystemExit: If the command fails, with its error output.
+    """
     result = subprocess.run(["gh", *args], capture_output=True, text=True, check=False)
     if result.returncode != 0:
         sys.exit(f"gh {' '.join(args)} failed:\n{result.stderr.strip()}")
@@ -99,7 +139,11 @@ def gh(*args: str) -> str:
 
 
 def existing_milestones() -> set[str]:
-    """Titles of all milestones already in the repository."""
+    """List the titles of all milestones already in the repository.
+
+    Returns:
+        set[str]: Milestone titles, open or closed.
+    """
     output = gh(
         "api",
         "--paginate",
@@ -111,14 +155,26 @@ def existing_milestones() -> set[str]:
 
 
 def existing_issue_titles() -> set[str]:
-    """Titles of all issues already in the repository, open or closed."""
+    """List the titles of all issues already in the repository.
+
+    Returns:
+        set[str]: Issue titles, open or closed.
+    """
     output = gh("issue", "list", "--state", "all", "--limit", "1000", "--json", "title")
     return {issue["title"] for issue in json.loads(output)}
 
 
 @dataclass
 class Board:
-    """The IDs needed to add issues to a GitHub project and set their Status."""
+    """The IDs needed to add issues to a GitHub project and set Status.
+
+    Attributes:
+        number (str): The project's number, as `gh project` takes it.
+        project_id (str): The project's node ID.
+        status_field_id (str): The node ID of its Status field.
+        status_options (dict[str, str]): Each Status option's ID, by
+            option name (for example "Backlog").
+    """
 
     number: str
     project_id: str
@@ -127,7 +183,18 @@ class Board:
 
 
 def find_board(title: str) -> Board:
-    """Look up the user's GitHub project with this title and its Status field."""
+    """Look up the user's GitHub project and its Status field.
+
+    Args:
+        title (str): The project's title, for example "Brainpint".
+
+    Returns:
+        Board: The IDs needed to add items and set their Status.
+
+    Raises:
+        SystemExit: If there is no project with that title, or it has
+            no Status field.
+    """
     output = gh("project", "list", "--owner", "@me", "--format", "json")
     project = next((p for p in json.loads(output)["projects"] if p["title"] == title), None)
     if project is None:
@@ -142,7 +209,13 @@ def find_board(title: str) -> Board:
 
 
 def add_to_board(board: Board, url: str, status: str) -> None:
-    """Add an issue to the project and set its Status column."""
+    """Add an issue to the project and set its Status column.
+
+    Args:
+        board (Board): The project to add the issue to.
+        url (str): The issue's URL, as `gh issue create` prints it.
+        status (str): The Status option to set, for example "Backlog".
+    """
     item = json.loads(
         gh("project", "item-add", board.number, "--owner", "@me", "--url", url, "--format", "json")
     )
@@ -161,7 +234,16 @@ def add_to_board(board: Board, url: str, status: str) -> None:
 
 
 def main() -> None:
-    """Parse the arguments, then print a preview or create the milestones and issues."""
+    """Preview, or create, the milestones and issues from the backlog.
+
+    Reads the options from the command line: --dry-run prints what
+    would be created, --project adds new issues to a project, and
+    --ready lists the task IDs to put in Ready instead of Backlog.
+
+    Raises:
+        SystemExit: If --ready names a task that isn't in the backlog,
+            or a `gh` command fails.
+    """
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument("--project", help="GitHub project title to add new issues to")
     parser.add_argument(
@@ -218,7 +300,8 @@ def main() -> None:
             add_to_board(board, url, "Ready" if task.key in ready else "Backlog")
         print(f"Created: {task.title} -> {url}")
         created += 1
-        time.sleep(1)  # stay clear of GitHub's limits on creating content quickly
+        # Stay clear of GitHub's limits on creating content quickly.
+        time.sleep(1)
 
     print(f"\nDone: {created} issues created.")
 

@@ -1,0 +1,71 @@
+# Local services for development: PostgreSQL, Redis, the Django platform and
+# the FastAPI game API. Start everything with: docker compose up --build
+# Or only the databases, to run the apps with uv on your Mac:
+#   docker compose up -d postgres redis
+#
+# Host ports come from .env (see .env.example), with defaults chosen to avoid
+# clashing with Career Hub's Compose stack and anything installed on the Mac.
+
+name: brainpint
+
+services:
+  postgres:
+    # 17 matches the newest major version Aurora Serverless v2 offers.
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-brainpint}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-brainpint}
+      POSTGRES_DB: ${POSTGRES_DB:-brainpint}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5434}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:8-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6380}:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  platform:
+    build:
+      context: .
+      dockerfile: services/platform/Dockerfile
+      target: runtime
+    environment:
+      BRAINPINT_ENV: development
+      DATABASE_URL: postgresql://${POSTGRES_USER:-brainpint}:${POSTGRES_PASSWORD:-brainpint}@postgres:5432/${POSTGRES_DB:-brainpint}
+    ports:
+      - "127.0.0.1:${PLATFORM_PORT:-8080}:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  game_api:
+    build:
+      context: .
+      dockerfile: services/game_api/Dockerfile
+      target: runtime
+    environment:
+      REDIS_URL: redis://redis:6379/0
+    ports:
+      - "127.0.0.1:${GAME_API_PORT:-8081}:8000"
+    depends_on:
+      redis:
+        condition: service_healthy
+
+volumes:
+  postgres-data:
+  redis-data:

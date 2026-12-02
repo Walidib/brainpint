@@ -1,0 +1,162 @@
+"""Django settings for the brainpint platform.
+
+Every setting comes from environment variables (see `.env.example`), so
+the same code runs locally, in Docker Compose, on Kubernetes and on AWS
+Lambda. Outside production the defaults point at the Docker Compose
+services, so tests and type checks need no `.env` file; production
+refuses to start without its secrets.
+"""
+
+import os
+from pathlib import Path
+
+import dj_database_url
+from django.core.exceptions import ImproperlyConfigured
+
+BASE_DIR = Path(__file__).resolve().parent
+
+ENVIRONMENTS = {"development", "test", "production"}
+
+
+def env_bool(name: str, *, default: bool) -> bool:
+    """Read a true or false environment variable.
+
+    "1", "true", "yes" and "on" (in any case, with spaces around them)
+    count as true; any other value counts as false.
+
+    Args:
+        name (str): The environment variable to read, for example
+            "DJANGO_DEBUG".
+        default (bool): The value to use when the variable is not set.
+
+    Returns:
+        bool: The variable's value, or `default` when it is not set.
+    """
+    value = os.environ.get(name)
+    if value is None:
+        return default
+    return value.strip().lower() in {"1", "true", "yes", "on"}
+
+
+def env_list(name: str, *, default: list[str]) -> list[str]:
+    """Read a comma-separated environment variable as a list.
+
+    Spaces around each item are removed and blank items are dropped,
+    so "a, b,," gives ["a", "b"].
+
+    Args:
+        name (str): The environment variable to read, for example
+            "DJANGO_ALLOWED_HOSTS".
+        default (list[str]): The value to use when the variable is not
+            set.
+
+    Returns:
+        list[str]: The items in the variable, or `default` when it is
+            not set.
+    """
+    value = os.environ.get(name)
+    if value is None:
+        return default
+    return [item.strip() for item in value.split(",") if item.strip()]
+
+
+ENVIRONMENT = os.environ.get("BRAINPINT_ENV", "development")
+if ENVIRONMENT not in ENVIRONMENTS:
+    raise ImproperlyConfigured(f"BRAINPINT_ENV must be one of {sorted(ENVIRONMENTS)}")
+IS_PRODUCTION = ENVIRONMENT == "production"
+
+DEBUG = env_bool("DJANGO_DEBUG", default=ENVIRONMENT == "development")
+
+_secret_key = os.environ.get("DJANGO_SECRET_KEY", "")
+if IS_PRODUCTION and len(_secret_key) < 50:
+    raise ImproperlyConfigured("DJANGO_SECRET_KEY must be at least 50 characters in production")
+SECRET_KEY = _secret_key or "django-insecure-local-development-only"
+
+# Locally the site is served as brainpint.local, mapped to this machine
+# in /etc/hosts (see the README).
+LOCAL_HOSTS = ["brainpint.local", "localhost", "127.0.0.1", "[::1]"]
+ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", default=[] if IS_PRODUCTION else LOCAL_HOSTS)
+if IS_PRODUCTION and not ALLOWED_HOSTS:
+    raise ImproperlyConfigured("DJANGO_ALLOWED_HOSTS must be set in production")
+
+INSTALLED_APPS = [
+    "django.contrib.admin",
+    "django.contrib.auth",
+    "django.contrib.contenttypes",
+    "django.contrib.sessions",
+    "django.contrib.messages",
+    "django.contrib.staticfiles",
+]
+
+MIDDLEWARE = [
+    "django.middleware.security.SecurityMiddleware",
+    "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.common.CommonMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "django.contrib.messages.middleware.MessageMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
+]
+
+ROOT_URLCONF = "brainpint_platform.urls"
+WSGI_APPLICATION = "brainpint_platform.wsgi.application"
+ASGI_APPLICATION = "brainpint_platform.asgi.application"
+
+TEMPLATES = [
+    {
+        "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "DIRS": [BASE_DIR / "templates"],
+        "APP_DIRS": True,
+        "OPTIONS": {
+            "context_processors": [
+                "django.template.context_processors.request",
+                "django.contrib.auth.context_processors.auth",
+                "django.contrib.messages.context_processors.messages",
+            ],
+        },
+    },
+]
+
+# Locally this is the Docker Compose PostgreSQL; production must set
+# DATABASE_URL.
+_database_url = os.environ.get("DATABASE_URL", "")
+if IS_PRODUCTION and not _database_url:
+    raise ImproperlyConfigured("DATABASE_URL must be set in production")
+DATABASES = {
+    "default": dj_database_url.parse(
+        _database_url or "postgresql://brainpint:brainpint@localhost:5434/brainpint",
+        conn_max_age=60,
+        conn_health_checks=True,
+    ),
+}
+# Fail fast when the database is unreachable, so the health check
+# answers quickly.
+DATABASES["default"]["OPTIONS"] = {"connect_timeout": 3}
+
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+AUTH_PASSWORD_VALIDATORS = [
+    {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
+    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
+    {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
+    {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
+]
+
+LANGUAGE_CODE = "en-gb"
+TIME_ZONE = "Europe/London"
+USE_I18N = True
+USE_TZ = True
+
+STATIC_URL = "static/"
+STATIC_ROOT = os.environ.get("DJANGO_STATIC_ROOT", str(BASE_DIR.parent.parent / "staticfiles"))
+
+# Cookies only over HTTPS outside local development.
+SESSION_COOKIE_SECURE = IS_PRODUCTION
+CSRF_COOKIE_SECURE = IS_PRODUCTION
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"console": {"class": "logging.StreamHandler"}},
+    "root": {"handlers": ["console"], "level": os.environ.get("LOG_LEVEL", "INFO")},
+}

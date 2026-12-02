@@ -39,6 +39,8 @@ Front end: Django templates + HTMX; TypeScript only for the player screen.
 
 - uv workspace, one repo.
 - `ruff`, `mypy --strict`, pre-commit with gitleaks.
+- PEP 8 throughout: code lines up to 99 characters, comments and docstrings wrapped at 72 (ruff `W505`). Comments are full sentences.
+- Every module, class and function (tests included) has a Google-style docstring (PEP 257) that states types: `Args:` as `name (type): ...`, `Returns:` / `Yields:` as `type: ...`, `Raises:` for each exception, and `Attributes:` on classes. ruff checks the structure (`D`, Google convention); the types in the text are on us to keep in step with the annotations.
 - pytest against real PostgreSQL; Hypothesis for the game core.
 - GitHub Actions: lint, types, tests on every PR. Main branch is `develop`.
 - Write an ADR in `docs/adr/` for each significant decision (especially cost decisions).

@@ -1,0 +1,121 @@
+name: CI
+
+# Runs on pushes to main and develop, and on pull requests into them.
+# Pushing a feature branch on its own does not start a run.
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+# A newer push to the same branch or pull request cancels the older run.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Lint, types and secrets
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      - name: Cache pre-commit environments
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/pre-commit
+          key: pre-commit-${{ runner.os }}-${{ hashFiles('.pre-commit-config.yaml') }}
+
+      # The same hooks as a local commit: file checks, gitleaks, ruff and mypy --strict.
+      - name: Run pre-commit on all files
+        run: uv run pre-commit run --all-files --show-diff-on-failure
+
+  tests:
+    name: Tests (PostgreSQL and Redis)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: brainpint
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: brainpint
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U brainpint"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+      redis:
+        image: redis:8-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      BRAINPINT_ENV: test
+      DATABASE_URL: postgresql://brainpint:ci-only-password@localhost:5432/brainpint
+      REDIS_URL: redis://localhost:6379/0
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      - name: Run tests with coverage
+        run: uv run pytest --cov --cov-report=term --cov-report=xml
+
+      - name: Add coverage to the run summary
+        if: ${{ !cancelled() }}
+        run: |
+          echo "### Coverage" >> "$GITHUB_STEP_SUMMARY"
+          uv run coverage report --format=markdown >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload coverage report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-xml
+          path: coverage.xml
+
+  compose:
+    name: Docker images and health checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # Builds both images, starts the whole stack and waits until every
+      # container's health check passes; then checks /healthz from outside.
+      - name: Start the Compose stack
+        run: docker compose up --build --detach --wait --wait-timeout 120
+
+      - name: Check both health endpoints
+        run: |
+          curl -fsS http://localhost:8080/healthz
+          curl -fsS http://localhost:8081/healthz
+
+      - name: Show logs on failure
+        if: ${{ failure() }}
+        run: docker compose logs
+
+      - name: Stop the stack
+        if: ${{ always() }}
+        run: docker compose down --volumes

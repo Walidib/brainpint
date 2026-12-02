@@ -1,0 +1,54 @@
+"""The game API application factory.
+
+Run it locally with:
+    uv run uvicorn game_api.main:create_app --factory --reload
+"""
+
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from redis.asyncio import Redis
+
+from game_api import health
+from game_api.settings import Settings
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    """Build the game API, with a Redis client open for its lifetime.
+
+    Args:
+        settings (Settings | None): The settings to use. When None,
+            they are read from environment variables.
+
+    Returns:
+        FastAPI: The app, ready for uvicorn or a test client.
+    """
+    settings = settings or Settings()
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        """Open the Redis client at start-up and close it at shutdown.
+
+        Args:
+            app (FastAPI): The app starting up; the client is stored
+                in `app.state.redis`.
+
+        Yields:
+            None: Control returns to FastAPI while the app serves
+                requests.
+        """
+        redis = Redis.from_url(
+            settings.redis_url,
+            socket_connect_timeout=settings.redis_timeout_seconds,
+            socket_timeout=settings.redis_timeout_seconds,
+        )
+        app.state.redis = redis
+        try:
+            yield
+        finally:
+            await redis.aclose()
+
+    app = FastAPI(title="brainpint game API", version="0.1.0", lifespan=lifespan)
+    app.include_router(health.router)
+    return app
