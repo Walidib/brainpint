@@ -1,0 +1,230 @@
+# Backlog
+
+The work is split into epics, and each epic into tasks small enough for one branch and one pull request. Task IDs follow the `BP-xxx` commit prefix. Each task says what "done" means so it is clear when to close it. Each epic's *Target* is the end of the week it belongs to in the plan; it becomes the milestone's due date.
+
+## Order of work
+
+Epics follow the 9-week plan (30 Nov 2026 to 29 Jan 2027):
+
+1. **Weeks 1-3, build locally:** foundations (Epic 0), question bank (Epic 1), game core (Epic 2), a playable game with polling (Epic 3).
+2. **Week 4, local scale:** Kubernetes, Kafka and the first load test (Epic 4).
+3. **Weeks 5-6, MVP on AWS:** infrastructure with CDK (Epic 5), then the MVP live and played with friends on 9-10 January (Epic 6).
+4. **Week 7:** security and observability (Epic 7) and Stripe test-mode payments (Epic 8).
+5. **Week 8, light build:** Bedrock, canaries and the README (Epic 9).
+6. **Throughout:** DVA-C03 study (Epic 10), exam by Friday 29 January.
+7. **After the MVP:** extras (Epic 11), as time allows.
+
+The MVP is the line: individual players, timers, multiple choice and true or false, polling, one paid plan. Anything else goes into Epic 11, not into the current week. If a week ends more than three days behind, cut in this order: BP-090 Bedrock, BP-091 canary releases, BP-070 Cognito (keep Django auth), BP-041 Kafka adapter. Keep the playable game, the AWS deployment and the exam.
+
+## Epic 0: Foundations
+
+*Target:* 2026-12-06
+
+- [ ] **BP-001 Project setup.** The repository, tooling, local services, both service skeletons and CI, in one pull request. In detail:
+  - **uv workspace:** a root `pyproject.toml` with `[tool.uv.workspace]` members `packages/game_core`, `services/platform`, `services/game_api` and `services/workers`, each with its own `pyproject.toml` and `src/` package. Pin the newest Python that AWS Lambda supports (check before choosing; probably 3.14), not the newest release. Commit `uv.lock`.
+  - **Folder layout from the plan:** also create `frontend/player/`, `deploy/helm/`, `infra/cdk/`, `loadtests/` and `docs/adr/`, each with a one-line README saying what goes there.
+  - **Code quality:** ruff for linting and formatting, `mypy --strict` across the workspace, pytest with one smoke test per package, and pre-commit hooks for ruff, ruff-format, mypy and gitleaks, plus the basic checks (trailing whitespace, end of file, YAML, large files).
+  - **Docker Compose:** PostgreSQL and Redis with health checks and named volumes, plus both services. Add a `.env.example`; every setting comes from environment variables and no secrets go in the repo.
+  - **Django skeleton** in `services/platform`: don't name the project package `platform`, because that shadows Python's standard library module (use, for example, `brainpint_platform`). Settings from environment variables, PostgreSQL through `DATABASE_URL`, and a `/healthz` endpoint that checks the database. Multi-stage Dockerfile running as a non-root user.
+  - **FastAPI skeleton** in `services/game_api`: an app factory, typed settings with pydantic-settings, and a `/healthz` endpoint that checks Redis. Multi-stage Dockerfile running as a non-root user, served by uvicorn.
+  - **Tests:** pytest-django against the real Compose PostgreSQL; the FastAPI tests use httpx. A health-check test for each service.
+  - **GitHub Actions:** on every pull request and on pushes to `develop`, run `uv sync --frozen`, ruff check, ruff format check, mypy and pytest, with PostgreSQL and Redis service containers and uv caching.
+  - **Pull request template** with a task-ID title and a checklist, as in Career Hub.
+  *Done when:* `uv sync` and `pre-commit run --all-files` pass, `docker compose up` brings up both services with `/healthz` answering 200, and CI is green on a pull request.
+- [ ] **BP-002 Game core design.** Written in `docs/game-core.md`: the game states (lobby, question open, question closed, finished) and the moves between them; the inputs (start game, player joins, answer submitted, timer fires); the outputs (new state plus events such as `game.created`, `question.opened`, `answer.submitted`, `question.closed` and `game.finished`); and the rules that must always hold (for example, no answers count after a question closes, and scores never go down).
+  *Done when:* the design is written down and agreed, with a state diagram and the list of events and their payloads.
+- [ ] **BP-003 First decision records.** A short ADR template in `docs/adr/`, then three records: the Django and FastAPI split, ports and adapters around the game core, and polling before WebSockets.
+  *Done when:* the template and the three ADRs are in `docs/adr/`.
+- [ ] **BP-004 AWS account set-up.** Billing budget and alarm first, MFA on the root user, an admin user through IAM Identity Center, an AWS CLI profile that signs in with SSO, and a separate dev setup.
+  *Done when:* the budget alarm exists, the root user has MFA, and `aws sts get-caller-identity` works through the SSO profile.
+
+## Epic 1: Question bank and quiz builder
+
+*Target:* 2026-12-13
+
+- [ ] **BP-010 Host accounts.** Host sign-up, sign-in and sign-out with Django auth. The data model goes organisation, then venues, then hosts, from the start, even though the MVP has one host per account.
+  *Done when:* a host can sign up and sign in, and tests cover the private pages redirecting visitors.
+- [ ] **BP-011 Question bank models.** Packs, questions (multiple choice and true or false), categories and tags, with a draft, review and published workflow, and the Django admin set up properly (filters, search, workflow actions).
+  *Done when:* questions can be written and published in the admin, and only published questions can be used in a quiz.
+- [ ] **BP-012 Quiz builder.** HTMX pages to create a quiz from packs or your own questions, and set the number of rounds and seconds per question.
+  *Done when:* a host can build and save a quiz in the browser.
+- [ ] **BP-013 Curated question packs.** Seed packs from an open trivia source through a management command, with its licence checked and credited on the site.
+  *Done when:* running the command twice adds no duplicates, and the credit is shown.
+
+## Epic 2: Game core
+
+*Target:* 2026-12-13
+
+- [ ] **BP-020 Game state machine.** Plain, typed Python in `packages/game_core` with no framework imports: the states and moves from BP-002, as pure functions that take a state and an input and return a new state and events.
+  *Done when:* a test plays a whole game from lobby to finished.
+- [ ] **BP-021 Answer checking, scoring and leaderboard.** One point per correct answer, speed doesn't matter, answers after closing are ignored, one answer per player per question; a leaderboard with a fixed rule for ties.
+  *Done when:* unit tests cover scoring, late answers, repeat answers and ties.
+- [ ] **BP-022 Property tests.** Hypothesis tests over random games: scores never go down, answers after closing never score, the leaderboard always holds every player, and a finished game accepts no more inputs.
+  *Done when:* the property tests pass and `game_core` has 100% coverage.
+- [ ] **BP-023 Ports and in-memory adapters.** Typed interfaces (Protocols) for the event bus, game state store, game runner, broadcaster, question generator and payments, each with an in-memory or fake version for tests (a fake clock for the runner, a no-op broadcaster for polling).
+  *Done when:* the game core tests run entirely on the in-memory adapters.
+
+## Epic 3: A playable game, locally
+
+*Target:* 2026-12-20
+
+- [ ] **BP-030 Start a game.** Django freezes the chosen questions into a game snapshot, writes it to the game state store (Redis adapter) and publishes `game.created` (in-memory or Redis event bus for now). The app shows a short game code and a QR code.
+  *Done when:* starting a game writes the snapshot to Redis and shows the code and QR code.
+- [ ] **BP-031 Join a game.** A FastAPI endpoint to join with a nickname, returning a short-lived signed player token; the free tier's player limit is checked here.
+  *Done when:* tests cover joining, a duplicate nickname, a bad code and a full game.
+- [ ] **BP-032 Game state and answers.** FastAPI endpoints for the current game state and for submitting an answer, checked against the game core's rules; publishes `answer.submitted`.
+  *Done when:* tests show an answer counts while the question is open and is rejected once it closes.
+- [ ] **BP-033 Game runner.** An asyncio task in `services/workers` that moves the game on timers: open the question, wait, close answers, score, next question, finish.
+  *Done when:* a game runs from start to finish on its own, and is tested with the fake clock.
+- [ ] **BP-034 Big-screen view.** The host's screen for a laptop on a TV: the question, countdown, correct answer and leaderboard, polling every 1-2 seconds with HTMX.
+  *Done when:* the big screen follows a whole game without being refreshed by hand.
+- [ ] **BP-035 Phone view.** Mobile-first join page and answer screen, polling every 1-2 seconds with HTMX.
+  *Done when:* a phone can join with the code and answer every question.
+- [ ] **BP-036 TypeScript player client.** The phone's countdown timer and answer buttons in `frontend/player`, compiled with esbuild, type-checked in CI.
+  *Done when:* the countdown matches the server's closing time to within a second, and the build runs in CI.
+- [ ] **BP-037 Results and game history.** On `game.finished`, Django saves the results and leaderboard to PostgreSQL; a game history page for hosts.
+  *Done when:* a finished game shows on the host's history page with its final leaderboard.
+- [ ] **BP-038 Test game with friends (optional).** Run a quick game through a free tunnel (for example Cloudflare Tunnel) and write down what broke.
+  *Done when:* a 10-question game has been played on several phones from start to final leaderboard.
+
+## Epic 4: Local Kubernetes, Kafka and load testing
+
+*Target:* 2026-12-27
+
+- [ ] **BP-040 Helm chart.** A chart for Docker Desktop's Kubernetes: Django, FastAPI with several replicas, the worker, PostgreSQL and Redis.
+  *Done when:* `helm install` runs the whole app and a game can be played on it.
+- [ ] **BP-041 Kafka event bus adapter.** Redpanda or Strimzi on local Kubernetes, topics partitioned by game ID, and a consumer group for results.
+  *Done when:* a game runs end to end with Kafka as the event bus.
+- [ ] **BP-042 Polling load test baseline.** A Locust scenario with many players joining and answering; record requests per second and the delay until phones see a new question.
+  *Done when:* the baseline numbers are written down in `loadtests/`.
+
+## Epic 5: AWS infrastructure with CDK
+
+*Target:* 2027-01-03
+
+- [ ] **BP-050 CDK app.** A CDK app in Python in `infra/cdk` with separate dev and prod stacks.
+  *Done when:* `cdk synth` works for both stacks.
+- [ ] **BP-051 Network.** A VPC with private subnets, no NAT gateway, and gateway endpoints for S3 and DynamoDB.
+  *Done when:* the network deploys and the cost estimate shows no NAT gateway.
+- [ ] **BP-052 Data stores and static files.** Aurora Serverless v2 (PostgreSQL) set to pause when idle; a DynamoDB table for game state with TTL; S3 and CloudFront for static files and the player client.
+  *Done when:* the stack deploys and the database pauses when idle.
+- [ ] **BP-053 Settings and secrets.** Parameter Store for settings and Secrets Manager for the database credentials.
+  *Done when:* no setting or secret is hard-coded in the stacks or the services.
+- [ ] **BP-054 The NAT puzzle.** Timebox: 2 days. Try the network split and the Aurora Data API; fall back to a NAT instance if neither works cleanly. Write a decision record with screenshots from AWS's cost reports.
+  *Done when:* the private code can reach Stripe, the ADR is written, and the idle cost estimate is under £5 a month.
+- [ ] **BP-055 Deploy and destroy.** `cdk deploy` builds the dev stack from scratch and `cdk destroy` removes it cleanly.
+  *Done when:* both have run successfully on an empty account region.
+
+## Epic 6: MVP live on AWS
+
+*Target:* 2027-01-10
+
+- [ ] **BP-060 Django on Lambda.** The Lambda Web Adapter behind API Gateway (HTTP API).
+  *Done when:* the platform pages load on AWS and the cold start time is recorded.
+- [ ] **BP-061 FastAPI on Lambda.** Mangum behind API Gateway.
+  *Done when:* joining and answering work on AWS.
+- [ ] **BP-062 Custom domain.** Route 53, a certificate from ACM, and API Gateway and CloudFront on the custom domain.
+  *Done when:* the site is served over HTTPS on the custom domain.
+- [ ] **BP-063 DynamoDB game state adapter.** The game state store on DynamoDB, with records expiring after the game.
+  *Done when:* the adapter passes the same contract tests as the in-memory and Redis versions.
+- [ ] **BP-064 SQS and EventBridge event bus adapter.** Events on EventBridge, consumers on SQS with dead-letter queues.
+  *Done when:* the adapter passes the event bus contract tests, and `game.finished` saves results on AWS.
+- [ ] **BP-065 Step Functions game runner.** A Standard workflow with Wait states that moves the game on, calling the game core through Lambda.
+  *Done when:* a whole game runs on Step Functions.
+- [ ] **BP-066 Continuous deployment.** GitHub Actions deploying with OIDC (no stored access keys): tests, build, `cdk deploy`, and database migrations as a one-off step.
+  *Done when:* merging to `main` deploys automatically.
+- [ ] **BP-067 First friends' quiz.** Play on the live site on the weekend of 9-10 January and write down what broke.
+  *Done when:* friends have played a full game on the live site, and the notes are filed as issues.
+
+## Epic 7: Security and observability
+
+*Target:* 2027-01-17
+
+- [ ] **BP-070 Cognito for hosts.** A Cognito user pool for host sign-in on AWS; Django validates its tokens. Django auth stays for local use.
+  *Done when:* hosts sign in through Cognito on AWS.
+- [ ] **BP-071 Least privilege and encryption.** One least-privilege IAM role per Lambda, and one customer-managed KMS key on the DynamoDB table.
+  *Done when:* each Lambda's role grants only what it uses, and the table is encrypted with the key.
+- [ ] **BP-072 Logging, tracing and metrics.** Powertools for AWS Lambda: structured logs with no personal data, X-Ray tracing and custom metrics.
+  *Done when:* one game can be followed across services in X-Ray.
+- [ ] **BP-073 Dashboard and alarms.** A CloudWatch dashboard, and alarms for errors, throttles, dead-letter queue depth and failed Step Functions runs. Break something on purpose and check the alarm fires.
+  *Done when:* an alarm has fired on a deliberate fault.
+- [ ] **BP-074 AWS load test.** A Locust game with 500-1,000 simulated players against AWS; compare with the local numbers.
+  *Done when:* the AWS numbers are recorded next to the local baseline.
+
+## Epic 8: Payments (Stripe test mode)
+
+*Target:* 2027-01-17
+
+- [ ] **BP-080 Plans and entitlements.** Each account has a plan and limits (players per game, packs available); the free tier's limits are enforced when a game starts and when players join.
+  *Done when:* tests show a free account can't go over its limits.
+- [ ] **BP-081 Game pass checkout.** A one-off game pass through Stripe Checkout in test mode, with a visible "demo, no real payments" notice. Stripe keys live in Secrets Manager.
+  *Done when:* paying with a Stripe test card unlocks a bigger game.
+- [ ] **BP-082 Stripe webhook.** A small Lambda that checks the signature, records the event ID so a repeat delivery does nothing, and puts `payment.succeeded` on EventBridge; a rule routes it to the code that updates entitlements and sends a receipt email.
+  *Done when:* tests cover a bad signature and a repeated event, and a test payment updates the account through EventBridge.
+
+## Epic 9: Light build and wrap-up
+
+*Target:* 2027-01-24
+
+- [ ] **BP-090 AI question packs with Bedrock.** Generate a question pack from a topic through the question generator interface, with Guardrails filtering content, no personal data in logs, a daily call limit in code and a budget alarm. Generated packs start as drafts for review.
+  *Done when:* a generated pack lands as a draft, and a blocked prompt is refused.
+- [ ] **BP-091 Canary releases.** Canary deployments for the Lambdas through aliases, rolled back automatically on alarms.
+  *Done when:* a deliberately broken release is rolled back by itself.
+- [ ] **BP-092 Final README.** What it does, an architecture diagram, how to run it locally and on AWS, the decision records, the cost report and the load-test numbers.
+  *Done when:* someone new can understand and run the project from the README alone.
+
+## Epic 10: DVA-C03 study
+
+*Target:* 2027-01-29
+
+- [ ] **BP-100 Week 1 study: exam guide and baseline.** Read the DVA-C03 exam guide in full, start the Skill Builder Exam Prep Standard Course, and try the free Official Practice Question Set.
+  *Done when:* the weak domains are written down.
+- [ ] **BP-101 Week 2 study: IAM, Lambda and API Gateway.** Policies, roles and how a request is evaluated; Lambda and API Gateway basics; small boto3 and CLI exercises.
+  *Done when:* the course sections are finished and the exercises run in your account.
+- [ ] **BP-102 Week 3 study: DynamoDB and messaging.** DynamoDB keys, indexes, capacity modes, TTL and streams; S3, SQS, SNS and EventBridge.
+  *Done when:* the course sections are finished.
+- [ ] **BP-103 Week 4 study: Step Functions and Lambda in depth.** Standard versus Express, Wait states, error handling; Lambda concurrency, cold starts, versions, aliases and layers.
+  *Done when:* the course sections are finished.
+- [ ] **BP-104 Week 5 study: infrastructure as code.** CloudFormation basics, SAM and CDK; how deployments and rollbacks work.
+  *Done when:* the course sections are finished.
+- [ ] **BP-105 Week 6 study: deployment and CI/CD.** Deployment strategies, CodePipeline and CodeBuild, ECR and ECS basics, environments and configuration.
+  *Done when:* the course sections are finished.
+- [ ] **BP-106 Week 7 study: security and troubleshooting.** The Security and Troubleshooting and Optimization domains in depth; the first Tutorials Dojo practice exam with every wrong answer reviewed.
+  *Done when:* the first practice exam is taken and reviewed.
+- [ ] **BP-107 Week 8 study: practice exams.** Two or three full practice exams, a gap review against the exam guide, then the Official Practice Exam. Book the exam once scores are consistently above 720.
+  *Done when:* practice scores are consistently above 720 and the exam is booked.
+- [ ] **BP-108 Week 9: sit the exam.** Revise weak areas Monday to Wednesday, then sit DVA-C03 by Friday 29 January.
+  *Done when:* the exam is sat, or a retake is booked.
+
+## Epic 11: After the MVP
+
+- [ ] **BP-110 WebSockets locally.** FastAPI WebSockets with Redis pub/sub behind the broadcaster interface, scaling across pods; reconnect logic in the player client.
+  *Done when:* a load test compares WebSockets with the polling baseline.
+- [ ] **BP-111 WebSockets on AWS.** API Gateway WebSocket API, connection IDs in DynamoDB, thin Lambda handlers over the game core, and fan-out to 1,000 phones through SQS batches.
+  *Done when:* a 1,000-player load test receives questions over WebSockets on AWS.
+- [ ] **BP-112 Progressive web app.** Installable app with push notifications ("tonight's quiz starts in an hour").
+  *Done when:* the app installs on a phone and a test notification arrives.
+- [ ] **BP-113 Teams.** One answer per team, with team membership and agreement in the game state.
+  *Done when:* a team game plays end to end.
+- [ ] **BP-114 Live host mode.** The host controls the pacing from their phone instead of timers, or a mix of both.
+  *Done when:* a host can move a game on by hand.
+- [ ] **BP-115 Typed answers and picture rounds.** Typed answers with fuzzy matching in the game core; picture questions with image uploads to S3.
+  *Done when:* both question types play end to end.
+- [ ] **BP-116 Speed bonuses.** Fair timing that allows for clock differences across phones.
+  *Done when:* property tests show the same answer time scores the same on any phone.
+- [ ] **BP-117 Venue and quizmaster plans.** Venue subscription, pay per event and quizmaster plans in Stripe test mode, with usage metering from game events.
+  *Done when:* a venue's monthly usage totals correctly from events.
+- [ ] **BP-118 Bedrock AgentCore quiz agent.** An agent that builds a themed quiz from a brief, with limits on its tools and prompt-injection defences.
+  *Done when:* the agent builds a quiz and refuses an injected instruction.
+- [ ] **BP-119 AI code review in CI.** Amazon Q or Kiro reviewing pull requests.
+  *Done when:* a pull request gets an automated review.
+- [ ] **BP-120 Game analytics stream.** Kinesis or Data Firehose taking game events into S3 (check hourly billing first).
+  *Done when:* game events land in S3 and can be queried.
+- [ ] **BP-121 Containers on ECS Fargate.** The container route behind a load balancer with blue/green deployments, spun up for demos only.
+  *Done when:* a blue/green deployment has run, and the stack has been torn down.
+- [ ] **BP-122 EKS demo.** The Helm chart on EKS for a demo, torn down afterwards.
+  *Done when:* the app has run on EKS and the cluster is deleted.
+- [ ] **BP-123 Question pack marketplace.** Writers sell packs through Stripe Connect in test mode, with the editorial workflow at scale.
+  *Done when:* a test purchase pays out to a test writer account.
+- [ ] **BP-124 Native app.** React Native or Flutter on the same APIs.
+  *Done when:* a game can be played from the native app.
