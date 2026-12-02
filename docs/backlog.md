@@ -12,7 +12,7 @@ Epics follow the 9-week plan (30 Nov 2026 to 29 Jan 2027):
 4. **Week 7:** security and observability (Epic 7) and Stripe test-mode payments (Epic 8).
 5. **Week 8, light build:** Bedrock, canaries and the README (Epic 9).
 6. **Throughout:** DVA-C03 study (Epic 10), exam by Friday 29 January.
-7. **After the MVP:** what makes brainpint stand out, in this order: accessibility good enough for blind and partially sighted players to play on their own (Epic 12), self-organised leagues that keep groups playing for a season (Epic 13), and choosing questions by source and category (Epic 14). Then the extras (Epic 11), as time allows.
+7. **After the MVP:** what makes brainpint stand out, in this order: accessibility good enough for blind and partially sighted players to play on their own (Epic 12), self-organised leagues that keep groups playing for a season (Epic 13), and choosing questions by source and category (Epic 14). Then organisers inviting players by email or SMS (Epic 15), and the extras (Epic 11), as time allows.
 
 The MVP stays as it is, but it lays cheap groundwork for Epics 12-14 so they don't need a rewrite: the game core supports per-player extra time and host-paced games, questions carry a category and a source, rounds have a category, players have an opaque ID that an account can be linked to later, and the views use semantic HTML with screen-reader announcements from the start.
 
@@ -275,3 +275,20 @@ Hosts choose where questions come from and what they're about: curated packs, th
   *Done when:* a report on a curated question shows up in the admin's review queue.
 - [ ] **BP-153 More categories.** Grow the category list (for example history, science, geography, food and drink) with curated packs for each.
   *Done when:* each new category has at least one published pack.
+
+## Epic 15: Player invites
+
+Organisers add players' email addresses or phone numbers to a game, and each player gets a personal link by email (with a QR code) or by SMS that takes them straight into the game. Players still never sign in to the Django app. This is the first time brainpint holds players' personal data, so the privacy rules come first.
+
+- [ ] **BP-160 Invite privacy rules (ADR 0004).** Decide and record how contacts are handled under UK GDPR: the organiser is the controller and brainpint the processor; contacts live only in Django's PostgreSQL, never in the game core, events, the game state store or logs; they are used only to send that game's invite; how long they are kept; a privacy notice for organisers and players. Add a Notifier port (fake, local, AWS) to the ports table and update the personal data rule in CLAUDE.md.
+  *Done when:* ADR 0004 is accepted, CLAUDE.md is updated, and the privacy notice is linked from the invite pages.
+- [ ] **BP-161 Player contacts on a game.** The organiser adds email addresses or phone numbers to a game, one at a time or as a pasted list, and removes them; addresses are validated and de-duplicated, and the organiser confirms they have the players' permission. Only the game's organiser can see its contacts.
+  *Done when:* tests cover adding, removing, bad and duplicate contacts, and another organiser being refused.
+- [ ] **BP-162 Personal join links and QR codes.** Each invite gets a signed, single-use link that expires when the game finishes and opens the join page with the game code filled in; the QR code holds the same link. The game API still only learns a nickname and an opaque player ID.
+  *Done when:* tests cover a valid, reused, expired and tampered link, and the QR code scans to the same link.
+- [ ] **BP-163 Email invites through Amazon SES.** Send invites through the Notifier port: Mailpit in Docker Compose locally, SES on AWS. An accessible email (plain text alongside HTML, the link as text as well as the QR code) with an unsubscribe link; bounces and complaints arrive through SNS and stop further emails to that address. Request SES production access.
+  *Done when:* an invite sent from AWS arrives in an inbox, and a simulated bounce stops the next send.
+- [ ] **BP-164 SMS magic links through Amazon SNS.** Send the join link by SMS through the Notifier port, with a registered UK sender ID, STOP to opt out, a per-game send limit and an SNS monthly SMS spend limit that keeps within the cost rule, covered by the budget alarm.
+  *Done when:* an SMS invite arrives on a test phone, and sends are refused once the spend or per-game limit is reached.
+- [ ] **BP-165 Contact retention and erasure.** A scheduled job deletes a game's contacts a set number of days after it finishes; an organiser can delete them sooner and a player can ask to be removed; unsubscribed addresses are kept only as a hash so they are not invited again.
+  *Done when:* tests show contacts deleted on schedule and on request, and a test checks that no contact details reach the logs.
