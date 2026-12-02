@@ -24,7 +24,7 @@ and reconnect logic. The MVP has to ship within the 9-week plan.
 ## Decision
 
 Option 2 for the MVP. The broadcaster port has a no-op adapter, so
-adding WebSockets later (BP-110 locally, BP-111 on AWS) is a new adapter,
+adding WebSockets later (BP-150 locally, BP-151 on AWS) is a new adapter,
 not a rewrite.
 
 ## Consequences
@@ -39,9 +39,9 @@ not a rewrite.
   is about 36,000 requests, which costs a few cents at API Gateway HTTP
   API prices. The game API must keep each poll cheap (one read from the
   state store, no database).
-- The polling baseline gives BP-110 something to measure WebSockets
+- The polling baseline gives BP-150 something to measure WebSockets
   against in the load tests.
 - **Cost:** a few cents per game at demo scale, nothing at idle.
-- **Revisit when:** the MVP is out (planned in BP-110 and BP-111), or a
+- **Revisit when:** the MVP is out (planned in BP-150 and BP-151), or a
   load test shows polling is too slow or too costly for the target
   number of players.

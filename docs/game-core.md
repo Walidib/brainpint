@@ -157,7 +157,7 @@ A refused input leaves the state unchanged and gives one reason, which the game 
 
 ## Scoring and the leaderboard
 
-- One point for each correct answer. Speed doesn't matter. (Speed bonuses, BP-116, come after the MVP.)
+- One point for each correct answer. Speed doesn't matter. (Speed bonuses, BP-156, come after the MVP.)
 - A question is scored once, when it closes; its result never changes after that.
 - The leaderboard lists every player. Players with the same score share a rank and the next rank is skipped (1, 1, 3), and players with the same rank are listed by nickname, ignoring case.
 
@@ -190,7 +190,7 @@ Neither view includes `correct_option_id` while the question is open. Both inclu
 
 ## Accessibility
 
-The aim is that a blind or partially sighted player can join and play a whole game on their own phone with a screen reader. Most of that is front-end work (Epic 12), but the core makes it possible:
+The aim is that a blind or partially sighted player can join and play a whole game on their own phone with a screen reader. Most of that is front-end work (Epic 11), but the core makes it possible:
 
 - **Time to listen.** Per-player extra time, private to the player, and `host` pacing with no timers at all.
 - **Mistakes can be undone.** Answers can be changed until the deadline.
@@ -200,7 +200,7 @@ The aim is that a blind or partially sighted player can join and play a whole ga
 
 ## Leagues (after the MVP)
 
-The core doesn't know about leagues. A league game is an ordinary game with a `league_id` in its snapshot and players who join with a `member_id`. Django consumes `game.finished` and turns each member's rank and score into league points under the league's rules (Epic 13). Nickname-only players can still play a league game; they just don't earn league points.
+The core doesn't know about leagues. A league game is an ordinary game with a `league_id` in its snapshot and players who join with a `member_id`. Django consumes `game.finished` and turns each member's rank and score into league points under the league's rules (Epic 12). Nickname-only players can still play a league game; they just don't earn league points.
 
 ## Rules that must always hold
 
@@ -235,4 +235,4 @@ packages/game_core/src/game_core/
 
 - **Disconnected players.** With polling, the core can't tell who has left, so a question waits for their deadline. `RemovePlayer`, or a heartbeat from the WebSocket server, can fix this later.
 - **Changing extra time mid-game.** Left out of the MVP; the allowance is set on the join screen.
-- **Team play** (BP-113) adds a team between players and answers; the scoring and leaderboard rules apply to teams instead.
+- **Team play** (BP-122) adds a team between players and answers; the scoring and leaderboard rules apply to teams instead.

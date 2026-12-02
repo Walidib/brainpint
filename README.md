@@ -18,7 +18,7 @@ One repository, one [uv](https://docs.astral.sh/uv/) workspace:
 | `deploy/helm/` | Helm chart for local Kubernetes |
 | `infra/cdk/` | AWS infrastructure as a CDK app |
 | `loadtests/` | Locust scenarios and results |
-| `docs/` | The backlog and decision records (`docs/adr/`) |
+| `docs/` | The backlog, decision records (`docs/adr/`) and the AWS set-up (`aws-setup.md`) |
 
 ## Running it locally
 

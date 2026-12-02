@@ -12,11 +12,11 @@ Epics follow the 9-week plan (30 Nov 2026 to 29 Jan 2027):
 4. **Week 7:** security and observability (Epic 7) and Stripe test-mode payments (Epic 8).
 5. **Week 8, light build:** Bedrock, canaries and the README (Epic 9).
 6. **Throughout:** DVA-C03 study (Epic 10), exam by Friday 29 January.
-7. **After the MVP:** what makes brainpint stand out, in this order: accessibility good enough for blind and partially sighted players to play on their own (Epic 12), self-organised leagues that keep groups playing for a season (Epic 13), and choosing questions by source and category (Epic 14). Then organisers inviting players by email or SMS (Epic 15), and the extras (Epic 11), as time allows.
+7. **After the MVP:** what makes brainpint stand out, in this order: accessibility good enough for blind and partially sighted players to play on their own (Epic 11), self-organised leagues that keep groups playing for a season (Epic 12), and choosing questions by source and category (Epic 13). Then organisers inviting players by email or SMS (Epic 14), and the extras (Epic 15), as time allows.
 
-The MVP stays as it is, but it lays cheap groundwork for Epics 12-14 so they don't need a rewrite: the game core supports per-player extra time and host-paced games, questions carry a category and a source, rounds have a category, players have an opaque ID that an account can be linked to later, and the views use semantic HTML with screen-reader announcements from the start.
+The MVP stays as it is, but it lays cheap groundwork for Epics 11-13 so they don't need a rewrite: the game core supports per-player extra time and host-paced games, questions carry a category and a source, rounds have a category, players have an opaque ID that an account can be linked to later, and the views use semantic HTML with screen-reader announcements from the start.
 
-The MVP is the line: individual players, timers, multiple choice and true or false, polling, one paid plan. Anything else goes into Epic 11, not into the current week. If a week ends more than three days behind, cut in this order: BP-090 Bedrock, BP-091 canary releases, BP-070 Cognito (keep Django auth), BP-041 Kafka adapter. Keep the playable game, the AWS deployment and the exam.
+The MVP is the line: individual players, timers, multiple choice and true or false, polling, one paid plan. Anything else goes into Epic 15, not into the current week. If a week ends more than three days behind, cut in this order: BP-090 Bedrock, BP-091 canary releases, BP-070 Cognito (keep Django auth), BP-041 Kafka adapter. Keep the playable game, the AWS deployment and the exam.
 
 ## Epic 0: Foundations
 
@@ -74,16 +74,16 @@ The MVP is the line: individual players, timers, multiple choice and true or fal
 
 - [ ] **BP-030 Start a game.** Django freezes the chosen questions into a game snapshot, writes it to the game state store (Redis adapter) and publishes `game.created` (in-memory or Redis event bus for now). The app shows a short game code and a QR code.
   *Done when:* starting a game writes the snapshot to Redis and shows the code and QR code.
-- [ ] **BP-031 Join a game.** A FastAPI endpoint to join with a nickname and an optional extra-time choice, returning a short-lived signed player token with an opaque player ID; the free tier's player limit is checked here.
-  *Done when:* tests cover joining, a duplicate nickname, a bad code and a full game.
+- [ ] **BP-031 Join a game.** A FastAPI endpoint to join with a nickname and an optional extra-time choice, returning a short-lived signed player token (valid until the game ends) with an opaque player ID; the free tier's player limit is checked here.
+  *Done when:* tests cover joining, a duplicate nickname, a bad code and a full game, and a player who comes back with their token (after a phone lock, a refresh or a lost connection) is the same player with the same score.
 - [ ] **BP-032 Game state and answers.** FastAPI endpoints for the current game state and for submitting an answer, checked against the game core's rules; publishes `answer.submitted`.
   *Done when:* tests show an answer counts while the question is open and is rejected once it closes.
 - [ ] **BP-033 Game runner.** An asyncio task in `services/workers` that moves the game on timers: open the question, wait, close answers, score, next question, finish.
   *Done when:* a game runs from start to finish on its own, and is tested with the fake clock.
 - [ ] **BP-034 Big-screen view.** The host's screen for a laptop on a TV: the round title, question, countdown, correct answer and leaderboard, polling every 1-2 seconds with HTMX, built from the BP-005 designs.
   *Done when:* the big screen follows a whole game without being refreshed by hand.
-- [ ] **BP-035 Phone view.** Mobile-first join page and answer screen, polling every 1-2 seconds with HTMX, built from the BP-005 designs. Accessible groundwork from the start: semantic HTML, real buttons, a polite ARIA live region that announces each change (new question, answer closed, your result) once using the view's version, and the extra-time choice on the join page.
-  *Done when:* a phone can join with the code and answer every question, and VoiceOver on an iPhone reads each new question and result once.
+- [ ] **BP-035 Phone view.** Mobile-first join page and answer screen, polling every 1-2 seconds with HTMX, built from the BP-005 designs. Accessible groundwork from the start: semantic HTML, real buttons, a polite ARIA live region that announces each change (new question, answer closed, your result) once using the view's version, and the extra-time choice on the join page. The player token is kept on the phone, so a lock, a refresh or patchy pub Wi-Fi never loses your place.
+  *Done when:* a phone can join with the code and answer every question, and VoiceOver on an iPhone reads each new question and result once; a phone locked or refreshed mid-question carries on as the same player with the same score.
 - [ ] **BP-036 TypeScript player client.** The phone's countdown timer and answer buttons in `frontend/player`, compiled with esbuild, type-checked in CI.
   *Done when:* the countdown matches the server's closing time to within a second, and the build runs in CI.
 - [ ] **BP-037 Results and game history.** On `game.finished`, Django saves the results and leaderboard to PostgreSQL; a game history page for hosts.
@@ -200,95 +200,97 @@ The MVP is the line: individual players, timers, multiple choice and true or fal
 - [ ] **BP-108 Week 9: sit the exam.** Revise weak areas Monday to Wednesday, then sit DVA-C03 by Friday 29 January.
   *Done when:* the exam is sat, or a retake is booked.
 
-## Epic 11: After the MVP
-
-- [ ] **BP-110 WebSockets locally.** FastAPI WebSockets with Redis pub/sub behind the broadcaster interface, scaling across pods; reconnect logic in the player client.
-  *Done when:* a load test compares WebSockets with the polling baseline.
-- [ ] **BP-111 WebSockets on AWS.** API Gateway WebSocket API, connection IDs in DynamoDB, thin Lambda handlers over the game core, and fan-out to 1,000 phones through SQS batches.
-  *Done when:* a 1,000-player load test receives questions over WebSockets on AWS.
-- [ ] **BP-112 Progressive web app.** Installable app with push notifications ("tonight's quiz starts in an hour").
-  *Done when:* the app installs on a phone and a test notification arrives.
-- [ ] **BP-113 Teams.** One answer per team, with team membership and agreement in the game state.
-  *Done when:* a team game plays end to end.
-- [ ] **BP-114 Live host mode.** The host controls the pacing from their phone instead of timers, or a mix of both. The game core supports both pacings from BP-020; this adds the host's controls.
-  *Done when:* a host can move a game on by hand.
-- [ ] **BP-115 Typed answers and picture rounds.** Typed answers with fuzzy matching in the game core; picture questions with image uploads to S3.
-  *Done when:* both question types play end to end.
-- [ ] **BP-116 Speed bonuses.** Fair timing that allows for clock differences across phones.
-  *Done when:* property tests show the same answer time scores the same on any phone.
-- [ ] **BP-117 Venue and quizmaster plans.** Venue subscription, pay per event and quizmaster plans in Stripe test mode, with usage metering from game events.
-  *Done when:* a venue's monthly usage totals correctly from events.
-- [ ] **BP-118 Bedrock AgentCore quiz agent.** An agent that builds a themed quiz from a brief, with limits on its tools and prompt-injection defences.
-  *Done when:* the agent builds a quiz and refuses an injected instruction.
-- [ ] **BP-119 AI code review in CI.** Amazon Q or Kiro reviewing pull requests.
-  *Done when:* a pull request gets an automated review.
-- [ ] **BP-120 Game analytics stream.** Kinesis or Data Firehose taking game events into S3 (check hourly billing first).
-  *Done when:* game events land in S3 and can be queried.
-- [ ] **BP-121 Containers on ECS Fargate.** The container route behind a load balancer with blue/green deployments, spun up for demos only.
-  *Done when:* a blue/green deployment has run, and the stack has been torn down.
-- [ ] **BP-122 EKS demo.** The Helm chart on EKS for a demo, torn down afterwards.
-  *Done when:* the app has run on EKS and the cluster is deleted.
-- [ ] **BP-123 Question pack marketplace.** Writers sell packs through Stripe Connect in test mode, with the editorial workflow at scale.
-  *Done when:* a test purchase pays out to a test writer account.
-- [ ] **BP-124 Native app.** React Native or Flutter on the same APIs.
-  *Done when:* a game can be played from the native app.
-
-## Epic 12: Accessibility for independent play
+## Epic 11: Accessibility for independent play
 
 The aim: a blind or partially sighted player can join and play a whole game on their own phone with a screen reader, which makes brainpint a fit for charities and inclusive events. The MVP lays the groundwork (BP-020, BP-031, BP-035); this epic finishes the job.
 
-- [ ] **BP-130 Accessibility audit.** Check every page against WCAG 2.2 AA with automated tools (axe in CI) and by hand with VoiceOver on iOS, TalkBack on Android and a keyboard alone; fix what fails.
+- [ ] **BP-110 Accessibility audit.** Check every page against WCAG 2.2 AA with automated tools (axe in CI) and by hand with VoiceOver on iOS, TalkBack on Android and a keyboard alone; fix what fails.
   *Done when:* axe runs in CI with no violations, and a full game has been played with VoiceOver and with TalkBack with the screen turned off.
-- [ ] **BP-131 Spoken game flow.** Every moment of a game is announced in a sensible order: round title and category, the question and its options with their letters, time warnings (for example at 10 seconds), answer locked in, the correct answer, your result and your rank.
+- [ ] **BP-111 Spoken game flow.** Every moment of a game is announced in a sensible order: round title and category, the question and its options with their letters, time warnings (for example at 10 seconds), answer locked in, the correct answer, your result and your rank.
   *Done when:* a screen reader user can follow a whole game without looking, and nothing is announced twice.
-- [ ] **BP-132 Accessibility settings.** On the phone: extra time, larger text, high contrast, reduced motion and vibration on key moments, remembered on the device; on the big screen: larger text and reduced motion for the host.
+- [ ] **BP-112 Accessibility settings.** On the phone: extra time, larger text, high contrast, reduced motion and vibration on key moments, remembered on the device; on the big screen: larger text and reduced motion for the host.
   *Done when:* each setting works on its own and together, and is kept between games on the same phone.
-- [ ] **BP-133 Testing with sight-loss charity users.** Run games with blind and partially sighted players through a charity or community group, and turn what they find into issues.
+- [ ] **BP-113 Testing with sight-loss charity users.** Run games with blind and partially sighted players through a charity or community group, and turn what they find into issues.
   *Done when:* at least one session has run and its findings are on the board.
-- [ ] **BP-134 Accessibility statement.** A public page saying what has been tested, what is known not to work yet, and how to report a problem.
+- [ ] **BP-114 Accessibility statement.** A public page saying what has been tested, what is known not to work yet, and how to report a problem.
   *Done when:* the statement is linked from every page's footer.
 
-## Epic 13: Leagues
+## Epic 12: Leagues
 
 Groups of friends, workplaces or pubs organise themselves into a league and play over a season, with a league table like fantasy football. This is what keeps people coming back.
 
-- [ ] **BP-140 Player accounts.** Optional accounts for players (sign-in by email link, no password), so results can follow a player from game to game. Playing with just a nickname stays possible.
+- [ ] **BP-120 Player accounts.** Optional accounts for players (sign-in by email link, no password), so results can follow a player from game to game. Playing with just a nickname stays possible.
   *Done when:* a player can sign in, join a game as themselves, and see their past games.
-- [ ] **BP-141 Create and join a league.** Anyone with an account can create a league, invite people with a code or link, and leave; the creator can remove members and hand over the league.
+- [ ] **BP-121 Create and join a league.** Anyone with an account can create a league, invite people with a code or link, and leave; the creator can remove members and hand over the league.
   *Done when:* a group can form a league with no help from an admin.
-- [ ] **BP-142 League scoring rules.** League points from each league game's results (for example by finishing position, with points for taking part), applied by a consumer of `game.finished`, with repeat deliveries ignored.
+- [ ] **BP-122 Teams.** Players can play as a team, the way pub quizzes usually work: a team has a name and members, answers once per question (any member can answer, the last answer before the deadline counts), and the scoring and leaderboard rules apply to teams. A team can be part of a league and keep its name from week to week.
+  *Done when:* a team game plays end to end, and a team keeps its name and members across games in a league.
+- [ ] **BP-123 League scoring rules.** League points from each league game's results, for teams or individual players (for example by finishing position, with points for taking part), applied by a consumer of `game.finished`, with repeat deliveries ignored.
   *Done when:* league points are correct after a replayed `game.finished` event, shown by tests.
-- [ ] **BP-143 Seasons and the league table.** A season of league games with a start and end date, a live league table and a final standings page, and a new season starting when one ends.
+- [ ] **BP-124 Seasons and the league table.** A season of league games with a start and end date, a live league table and a final standings page, and a new season starting when one ends.
   *Done when:* a season can run from first game to final table.
-- [ ] **BP-144 League reminders.** "Tonight's league game starts in an hour" by email or push notification (with BP-112), which members can turn off.
+- [ ] **BP-125 League reminders.** "Tonight's league game starts in an hour" by email or push notification (with BP-152), which members can turn off.
   *Done when:* members get a reminder before a scheduled league game, and can switch it off.
 
-## Epic 14: Question sources and categories
+## Epic 13: Question sources and categories
 
 Hosts choose where questions come from and what they're about: curated packs, their own questions, AI-generated questions, or a mix, by category.
 
-- [ ] **BP-150 Quick quiz from categories.** The host picks categories (sports, culture, music, film or a mix), a number of rounds and a source for each round, and the app builds the quiz.
+- [ ] **BP-130 Quick quiz from categories.** The host picks categories (sports, culture, music, film or a mix), a number of rounds and a source for each round, and the app builds the quiz.
   *Done when:* a host can start a game from category choices alone in under a minute.
-- [ ] **BP-151 AI rounds on demand.** Generate a round for a chosen category through the question generator (builds on BP-090), reviewed by the host before the game.
+- [ ] **BP-131 AI rounds on demand.** Generate a round for a chosen category through the question generator (builds on BP-090), reviewed by the host before the game.
   *Done when:* a host can add a generated round, edit it and play it.
-- [ ] **BP-152 Question quality reports.** Players can report a wrong or unclear question after the reveal; reports reach the pack's editor in the review workflow.
+- [ ] **BP-132 Question quality reports.** Players can report a wrong or unclear question after the reveal; reports reach the pack's editor in the review workflow.
   *Done when:* a report on a curated question shows up in the admin's review queue.
-- [ ] **BP-153 More categories.** Grow the category list (for example history, science, geography, food and drink) with curated packs for each.
+- [ ] **BP-133 More categories.** Grow the category list (for example history, science, geography, food and drink) with curated packs for each.
   *Done when:* each new category has at least one published pack.
 
-## Epic 15: Player invites
+## Epic 14: Player invites
 
 Organisers add players' email addresses or phone numbers to a game, and each player gets a personal link by email (with a QR code) or by SMS that takes them straight into the game. Players still never sign in to the Django app. This is the first time brainpint holds players' personal data, so the privacy rules come first.
 
-- [ ] **BP-160 Invite privacy rules (ADR 0004).** Decide and record how contacts are handled under UK GDPR: the organiser is the controller and brainpint the processor; contacts live only in Django's PostgreSQL, never in the game core, events, the game state store or logs; they are used only to send that game's invite; how long they are kept; a privacy notice for organisers and players. Add a Notifier port (fake, local, AWS) to the ports table and update the personal data rule in CLAUDE.md.
-  *Done when:* ADR 0004 is accepted, CLAUDE.md is updated, and the privacy notice is linked from the invite pages.
-- [ ] **BP-161 Player contacts on a game.** The organiser adds email addresses or phone numbers to a game, one at a time or as a pasted list, and removes them; addresses are validated and de-duplicated, and the organiser confirms they have the players' permission. Only the game's organiser can see its contacts.
+- [ ] **BP-140 Invite privacy rules.** Decide how contacts are handled under UK GDPR, and record it in an ADR: the organiser is the controller and brainpint the processor; contacts live only in Django's PostgreSQL, never in the game core, events, the game state store or logs; they are used only to send that game's invite; how long they are kept; a privacy notice for organisers and players. Add a Notifier port (fake, local, AWS) to the ports table and update the personal data rule in CLAUDE.md.
+  *Done when:* the decision record is accepted, CLAUDE.md is updated, and the privacy notice is linked from the invite pages.
+- [ ] **BP-141 Player contacts on a game.** The organiser adds email addresses or phone numbers to a game, one at a time or as a pasted list, and removes them; addresses are validated and de-duplicated, and the organiser confirms they have the players' permission. Only the game's organiser can see its contacts.
   *Done when:* tests cover adding, removing, bad and duplicate contacts, and another organiser being refused.
-- [ ] **BP-162 Personal join links and QR codes.** Each invite gets a signed, single-use link that expires when the game finishes and opens the join page with the game code filled in; the QR code holds the same link. The game API still only learns a nickname and an opaque player ID.
+- [ ] **BP-142 Personal join links and QR codes.** Each invite gets a signed, single-use link that expires when the game finishes and opens the join page with the game code filled in; the QR code holds the same link. The game API still only learns a nickname and an opaque player ID.
   *Done when:* tests cover a valid, reused, expired and tampered link, and the QR code scans to the same link.
-- [ ] **BP-163 Email invites through Amazon SES.** Send invites through the Notifier port: Mailpit in Docker Compose locally, SES on AWS. An accessible email (plain text alongside HTML, the link as text as well as the QR code) with an unsubscribe link; bounces and complaints arrive through SNS and stop further emails to that address. Request SES production access.
+- [ ] **BP-143 Email invites through Amazon SES.** Send invites through the Notifier port: Mailpit in Docker Compose locally, SES on AWS. An accessible email (plain text alongside HTML, the link as text as well as the QR code) with an unsubscribe link; bounces and complaints arrive through SNS and stop further emails to that address. Request SES production access.
   *Done when:* an invite sent from AWS arrives in an inbox, and a simulated bounce stops the next send.
-- [ ] **BP-164 SMS magic links through Amazon SNS.** Send the join link by SMS through the Notifier port, with a registered UK sender ID, STOP to opt out, a per-game send limit and an SNS monthly SMS spend limit that keeps within the cost rule, covered by the budget alarm.
+- [ ] **BP-144 SMS magic links through Amazon SNS.** Send the join link by SMS through the Notifier port, with a registered UK sender ID, STOP to opt out, a per-game send limit and an SNS monthly SMS spend limit that keeps within the cost rule, covered by the budget alarm.
   *Done when:* an SMS invite arrives on a test phone, and sends are refused once the spend or per-game limit is reached.
-- [ ] **BP-165 Contact retention and erasure.** A scheduled job deletes a game's contacts a set number of days after it finishes; an organiser can delete them sooner and a player can ask to be removed; unsubscribed addresses are kept only as a hash so they are not invited again.
+- [ ] **BP-145 Contact retention and erasure.** A scheduled job deletes a game's contacts a set number of days after it finishes; an organiser can delete them sooner and a player can ask to be removed; unsubscribed addresses are kept only as a hash so they are not invited again.
   *Done when:* tests show contacts deleted on schedule and on request, and a test checks that no contact details reach the logs.
+
+## Epic 15: After the MVP
+
+- [ ] **BP-150 WebSockets locally.** FastAPI WebSockets with Redis pub/sub behind the broadcaster interface, scaling across pods; reconnect logic in the player client.
+  *Done when:* a load test compares WebSockets with the polling baseline.
+- [ ] **BP-151 WebSockets on AWS.** API Gateway WebSocket API, connection IDs in DynamoDB, thin Lambda handlers over the game core, and fan-out to 1,000 phones through SQS batches.
+  *Done when:* a 1,000-player load test receives questions over WebSockets on AWS.
+- [ ] **BP-152 Progressive web app.** Installable app with push notifications ("tonight's quiz starts in an hour").
+  *Done when:* the app installs on a phone and a test notification arrives.
+- [ ] **BP-153 Game chat for remote players.** A chat for players during a game, mainly for those playing remotely, over WebSockets (after BP-150): off by default, the host can turn it on or off at any time and remove messages, a basic profanity filter, nicknames only, and messages expire with the game data and stay out of logs. For screen readers, chat sits in its own region that is never announced automatically, so it never interrupts the question flow.
+  *Done when:* players can chat during a game, the host can switch it off mid-game, and a VoiceOver run shows chat never interrupts a question.
+- [ ] **BP-154 Live host mode.** The host controls the pacing from their phone instead of timers, or a mix of both. The game core supports both pacings from BP-020; this adds the host's controls.
+  *Done when:* a host can move a game on by hand.
+- [ ] **BP-155 Typed answers and picture rounds.** Typed answers with fuzzy matching in the game core; picture questions with image uploads to S3.
+  *Done when:* both question types play end to end.
+- [ ] **BP-156 Speed bonuses.** Fair timing that allows for clock differences across phones.
+  *Done when:* property tests show the same answer time scores the same on any phone.
+- [ ] **BP-157 Venue and quizmaster plans.** Venue subscription, pay per event and quizmaster plans in Stripe test mode, with usage metering from game events.
+  *Done when:* a venue's monthly usage totals correctly from events.
+- [ ] **BP-158 Bedrock AgentCore quiz agent.** An agent that builds a themed quiz from a brief, with limits on its tools and prompt-injection defences.
+  *Done when:* the agent builds a quiz and refuses an injected instruction.
+- [ ] **BP-159 AI code review in CI.** Amazon Q or Kiro reviewing pull requests.
+  *Done when:* a pull request gets an automated review.
+- [ ] **BP-160 Game analytics stream.** Kinesis or Data Firehose taking game events into S3 (check hourly billing first).
+  *Done when:* game events land in S3 and can be queried.
+- [ ] **BP-161 Containers on ECS Fargate.** The container route behind a load balancer with blue/green deployments, spun up for demos only.
+  *Done when:* a blue/green deployment has run, and the stack has been torn down.
+- [ ] **BP-162 EKS demo.** The Helm chart on EKS for a demo, torn down afterwards.
+  *Done when:* the app has run on EKS and the cluster is deleted.
+- [ ] **BP-163 Question pack marketplace.** Writers sell packs through Stripe Connect in test mode, with the editorial workflow at scale.
+  *Done when:* a test purchase pays out to a test writer account.
+- [ ] **BP-164 Native app.** React Native or Flutter on the same APIs.
+  *Done when:* a game can be played from the native app.
