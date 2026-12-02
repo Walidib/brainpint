@@ -12,7 +12,9 @@ Epics follow the 9-week plan (30 Nov 2026 to 29 Jan 2027):
 4. **Week 7:** security and observability (Epic 7) and Stripe test-mode payments (Epic 8).
 5. **Week 8, light build:** Bedrock, canaries and the README (Epic 9).
 6. **Throughout:** DVA-C03 study (Epic 10), exam by Friday 29 January.
-7. **After the MVP:** extras (Epic 11), as time allows.
+7. **After the MVP:** what makes brainpint stand out, in this order: accessibility good enough for blind and partially sighted players to play on their own (Epic 12), self-organised leagues that keep groups playing for a season (Epic 13), and choosing questions by source and category (Epic 14). Then the extras (Epic 11), as time allows.
+
+The MVP stays as it is, but it lays cheap groundwork for Epics 12-14 so they don't need a rewrite: the game core supports per-player extra time and host-paced games, questions carry a category and a source, rounds have a category, players have an opaque ID that an account can be linked to later, and the views use semantic HTML with screen-reader announcements from the start.
 
 The MVP is the line: individual players, timers, multiple choice and true or false, polling, one paid plan. Anything else goes into Epic 11, not into the current week. If a week ends more than three days behind, cut in this order: BP-090 Bedrock, BP-091 canary releases, BP-070 Cognito (keep Django auth), BP-041 Kafka adapter. Keep the playable game, the AWS deployment and the exam.
 
@@ -31,12 +33,14 @@ The MVP is the line: individual players, timers, multiple choice and true or fal
   - **GitHub Actions:** on every pull request and on pushes to `develop`, run `uv sync --frozen`, ruff check, ruff format check, mypy and pytest, with PostgreSQL and Redis service containers and uv caching.
   - **Pull request template** with a task-ID title and a checklist, as in Career Hub.
   *Done when:* `uv sync` and `pre-commit run --all-files` pass, `docker compose up` brings up both services with `/healthz` answering 200, and CI is green on a pull request.
-- [ ] **BP-002 Game core design.** Written in `docs/game-core.md`: the game states (lobby, question open, question closed, finished) and the moves between them; the inputs (start game, player joins, answer submitted, timer fires); the outputs (new state plus events such as `game.created`, `question.opened`, `answer.submitted`, `question.closed` and `game.finished`); and the rules that must always hold (for example, no answers count after a question closes, and scores never go down).
+- [ ] **BP-002 Game core design.** Written in `docs/game-core.md`: the game states (lobby, round intro, question open, question closed, finished, cancelled) and the moves between them; the inputs (start game, player joins, answer submitted, timer fires, host advances, host ends the game); the outputs (new state plus events such as `game.created`, `question.opened`, `answer.submitted`, `question.closed` and `game.finished`); pacing (timed, host-paced, mixed) and per-player extra time; rounds by category; and the rules that must always hold (for example, no answers count after a player's deadline, and scores never go down).
   *Done when:* the design is written down and agreed, with a state diagram and the list of events and their payloads.
 - [ ] **BP-003 First decision records.** A short ADR template in `docs/adr/`, then three records: the Django and FastAPI split, ports and adapters around the game core, and polling before WebSockets.
   *Done when:* the template and the three ADRs are in `docs/adr/`.
 - [ ] **BP-004 AWS account set-up.** Billing budget and alarm first, MFA on the root user, an admin user through IAM Identity Center, an AWS CLI profile that signs in with SSO, and a separate dev setup.
   *Done when:* the budget alarm exists, the root user has MFA, and `aws sts get-caller-identity` works through the SSO profile.
+- [ ] **BP-005 Visual design in Figma.** A nice, playful look that is accessible from the start (WCAG 2.2 AA contrast, large touch targets, nothing that relies on colour alone): name and logo treatment, colours and type as tokens for light and dark mode, and the MVP screens: big screen (lobby with code and QR, round intro, question with countdown, answer reveal, leaderboard, final results) and phone (join, waiting, answering, your result). Includes the join screen's extra-time choice.
+  *Done when:* the tokens and every MVP screen are in Figma, and their contrast has been checked.
 
 ## Epic 1: Question bank and quiz builder
 
@@ -44,9 +48,9 @@ The MVP is the line: individual players, timers, multiple choice and true or fal
 
 - [ ] **BP-010 Host accounts.** Host sign-up, sign-in and sign-out with Django auth. The data model goes organisation, then venues, then hosts, from the start, even though the MVP has one host per account.
   *Done when:* a host can sign up and sign in, and tests cover the private pages redirecting visitors.
-- [ ] **BP-011 Question bank models.** Packs, questions (multiple choice and true or false), categories and tags, with a draft, review and published workflow, and the Django admin set up properly (filters, search, workflow actions).
+- [ ] **BP-011 Question bank models.** Packs, questions (multiple choice and true or false), categories (sports, culture, music, film, and more later) and tags, with a draft, review and published workflow, and the Django admin set up properly (filters, search, workflow actions). Each question records its source (curated, host-written or AI-generated).
   *Done when:* questions can be written and published in the admin, and only published questions can be used in a quiz.
-- [ ] **BP-012 Quiz builder.** HTMX pages to create a quiz from packs or your own questions, and set the number of rounds and seconds per question.
+- [ ] **BP-012 Quiz builder.** HTMX pages to create a quiz from packs or your own questions as a set of rounds, each with one category (or a mixed bag), and set the seconds per question.
   *Done when:* a host can build and save a quiz in the browser.
 - [ ] **BP-013 Curated question packs.** Seed packs from an open trivia source through a management command, with its licence checked and credited on the site.
   *Done when:* running the command twice adds no duplicates, and the credit is shown.
@@ -55,11 +59,11 @@ The MVP is the line: individual players, timers, multiple choice and true or fal
 
 *Target:* 2026-12-13
 
-- [ ] **BP-020 Game state machine.** Plain, typed Python in `packages/game_core` with no framework imports: the states and moves from BP-002, as pure functions that take a state and an input and return a new state and events.
+- [ ] **BP-020 Game state machine.** Plain, typed Python in `packages/game_core` with no framework imports: the states, inputs, events and views from `docs/game-core.md`, as pure functions that take a state and an input and return a new state and events, or a refusal. All three pacings (timed, host and mixed) and per-player extra time, even though the MVP only uses timed games.
   *Done when:* a test plays a whole game from lobby to finished.
-- [ ] **BP-021 Answer checking, scoring and leaderboard.** One point per correct answer, speed doesn't matter, answers after closing are ignored, one answer per player per question; a leaderboard with a fixed rule for ties.
+- [ ] **BP-021 Answer checking, scoring and leaderboard.** One point per correct answer, speed doesn't matter, answers after a player's deadline are refused, and a player's last answer before their deadline counts; a leaderboard where tied players share a rank.
   *Done when:* unit tests cover scoring, late answers, repeat answers and ties.
-- [ ] **BP-022 Property tests.** Hypothesis tests over random games: scores never go down, answers after closing never score, the leaderboard always holds every player, and a finished game accepts no more inputs.
+- [ ] **BP-022 Property tests.** Hypothesis tests over random games for every rule in "Rules that must always hold" in `docs/game-core.md`: for example, scores never go down, late answers never score, extra time never shortens anyone's time, and no view reveals the answer while a question is open.
   *Done when:* the property tests pass and `game_core` has 100% coverage.
 - [ ] **BP-023 Ports and in-memory adapters.** Typed interfaces (Protocols) for the event bus, game state store, game runner, broadcaster, question generator and payments, each with an in-memory or fake version for tests (a fake clock for the runner, a no-op broadcaster for polling).
   *Done when:* the game core tests run entirely on the in-memory adapters.
@@ -70,16 +74,16 @@ The MVP is the line: individual players, timers, multiple choice and true or fal
 
 - [ ] **BP-030 Start a game.** Django freezes the chosen questions into a game snapshot, writes it to the game state store (Redis adapter) and publishes `game.created` (in-memory or Redis event bus for now). The app shows a short game code and a QR code.
   *Done when:* starting a game writes the snapshot to Redis and shows the code and QR code.
-- [ ] **BP-031 Join a game.** A FastAPI endpoint to join with a nickname, returning a short-lived signed player token; the free tier's player limit is checked here.
+- [ ] **BP-031 Join a game.** A FastAPI endpoint to join with a nickname and an optional extra-time choice, returning a short-lived signed player token with an opaque player ID; the free tier's player limit is checked here.
   *Done when:* tests cover joining, a duplicate nickname, a bad code and a full game.
 - [ ] **BP-032 Game state and answers.** FastAPI endpoints for the current game state and for submitting an answer, checked against the game core's rules; publishes `answer.submitted`.
   *Done when:* tests show an answer counts while the question is open and is rejected once it closes.
 - [ ] **BP-033 Game runner.** An asyncio task in `services/workers` that moves the game on timers: open the question, wait, close answers, score, next question, finish.
   *Done when:* a game runs from start to finish on its own, and is tested with the fake clock.
-- [ ] **BP-034 Big-screen view.** The host's screen for a laptop on a TV: the question, countdown, correct answer and leaderboard, polling every 1-2 seconds with HTMX.
+- [ ] **BP-034 Big-screen view.** The host's screen for a laptop on a TV: the round title, question, countdown, correct answer and leaderboard, polling every 1-2 seconds with HTMX, built from the BP-005 designs.
   *Done when:* the big screen follows a whole game without being refreshed by hand.
-- [ ] **BP-035 Phone view.** Mobile-first join page and answer screen, polling every 1-2 seconds with HTMX.
-  *Done when:* a phone can join with the code and answer every question.
+- [ ] **BP-035 Phone view.** Mobile-first join page and answer screen, polling every 1-2 seconds with HTMX, built from the BP-005 designs. Accessible groundwork from the start: semantic HTML, real buttons, a polite ARIA live region that announces each change (new question, answer closed, your result) once using the view's version, and the extra-time choice on the join page.
+  *Done when:* a phone can join with the code and answer every question, and VoiceOver on an iPhone reads each new question and result once.
 - [ ] **BP-036 TypeScript player client.** The phone's countdown timer and answer buttons in `frontend/player`, compiled with esbuild, type-checked in CI.
   *Done when:* the countdown matches the server's closing time to within a second, and the build runs in CI.
 - [ ] **BP-037 Results and game history.** On `game.finished`, Django saves the results and leaderboard to PostgreSQL; a game history page for hosts.
@@ -206,7 +210,7 @@ The MVP is the line: individual players, timers, multiple choice and true or fal
   *Done when:* the app installs on a phone and a test notification arrives.
 - [ ] **BP-113 Teams.** One answer per team, with team membership and agreement in the game state.
   *Done when:* a team game plays end to end.
-- [ ] **BP-114 Live host mode.** The host controls the pacing from their phone instead of timers, or a mix of both.
+- [ ] **BP-114 Live host mode.** The host controls the pacing from their phone instead of timers, or a mix of both. The game core supports both pacings from BP-020; this adds the host's controls.
   *Done when:* a host can move a game on by hand.
 - [ ] **BP-115 Typed answers and picture rounds.** Typed answers with fuzzy matching in the game core; picture questions with image uploads to S3.
   *Done when:* both question types play end to end.
@@ -228,3 +232,46 @@ The MVP is the line: individual players, timers, multiple choice and true or fal
   *Done when:* a test purchase pays out to a test writer account.
 - [ ] **BP-124 Native app.** React Native or Flutter on the same APIs.
   *Done when:* a game can be played from the native app.
+
+## Epic 12: Accessibility for independent play
+
+The aim: a blind or partially sighted player can join and play a whole game on their own phone with a screen reader, which makes brainpint a fit for charities and inclusive events. The MVP lays the groundwork (BP-020, BP-031, BP-035); this epic finishes the job.
+
+- [ ] **BP-130 Accessibility audit.** Check every page against WCAG 2.2 AA with automated tools (axe in CI) and by hand with VoiceOver on iOS, TalkBack on Android and a keyboard alone; fix what fails.
+  *Done when:* axe runs in CI with no violations, and a full game has been played with VoiceOver and with TalkBack with the screen turned off.
+- [ ] **BP-131 Spoken game flow.** Every moment of a game is announced in a sensible order: round title and category, the question and its options with their letters, time warnings (for example at 10 seconds), answer locked in, the correct answer, your result and your rank.
+  *Done when:* a screen reader user can follow a whole game without looking, and nothing is announced twice.
+- [ ] **BP-132 Accessibility settings.** On the phone: extra time, larger text, high contrast, reduced motion and vibration on key moments, remembered on the device; on the big screen: larger text and reduced motion for the host.
+  *Done when:* each setting works on its own and together, and is kept between games on the same phone.
+- [ ] **BP-133 Testing with sight-loss charity users.** Run games with blind and partially sighted players through a charity or community group, and turn what they find into issues.
+  *Done when:* at least one session has run and its findings are on the board.
+- [ ] **BP-134 Accessibility statement.** A public page saying what has been tested, what is known not to work yet, and how to report a problem.
+  *Done when:* the statement is linked from every page's footer.
+
+## Epic 13: Leagues
+
+Groups of friends, workplaces or pubs organise themselves into a league and play over a season, with a league table like fantasy football. This is what keeps people coming back.
+
+- [ ] **BP-140 Player accounts.** Optional accounts for players (sign-in by email link, no password), so results can follow a player from game to game. Playing with just a nickname stays possible.
+  *Done when:* a player can sign in, join a game as themselves, and see their past games.
+- [ ] **BP-141 Create and join a league.** Anyone with an account can create a league, invite people with a code or link, and leave; the creator can remove members and hand over the league.
+  *Done when:* a group can form a league with no help from an admin.
+- [ ] **BP-142 League scoring rules.** League points from each league game's results (for example by finishing position, with points for taking part), applied by a consumer of `game.finished`, with repeat deliveries ignored.
+  *Done when:* league points are correct after a replayed `game.finished` event, shown by tests.
+- [ ] **BP-143 Seasons and the league table.** A season of league games with a start and end date, a live league table and a final standings page, and a new season starting when one ends.
+  *Done when:* a season can run from first game to final table.
+- [ ] **BP-144 League reminders.** "Tonight's league game starts in an hour" by email or push notification (with BP-112), which members can turn off.
+  *Done when:* members get a reminder before a scheduled league game, and can switch it off.
+
+## Epic 14: Question sources and categories
+
+Hosts choose where questions come from and what they're about: curated packs, their own questions, AI-generated questions, or a mix, by category.
+
+- [ ] **BP-150 Quick quiz from categories.** The host picks categories (sports, culture, music, film or a mix), a number of rounds and a source for each round, and the app builds the quiz.
+  *Done when:* a host can start a game from category choices alone in under a minute.
+- [ ] **BP-151 AI rounds on demand.** Generate a round for a chosen category through the question generator (builds on BP-090), reviewed by the host before the game.
+  *Done when:* a host can add a generated round, edit it and play it.
+- [ ] **BP-152 Question quality reports.** Players can report a wrong or unclear question after the reveal; reports reach the pack's editor in the review workflow.
+  *Done when:* a report on a curated question shows up in the admin's review queue.
+- [ ] **BP-153 More categories.** Grow the category list (for example history, science, geography, food and drink) with curated packs for each.
+  *Done when:* each new category has at least one published pack.
