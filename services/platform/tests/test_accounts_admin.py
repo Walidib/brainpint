@@ -1,0 +1,132 @@
+"""Tests for the Django admin pages for organisations, venues and users.
+
+Django's own `UserAdmin` assumes a username field, so these tests load
+every page and use the add form, to catch any field list that still
+names one.
+"""
+
+import pytest
+from django.test import Client
+from pytest_django.asserts import assertContains, assertNotContains, assertRedirects
+
+from brainpint_platform.accounts.models import Organisation, User, Venue
+
+pytestmark = pytest.mark.django_db
+
+PASSWORD = "correct-horse-battery-9"
+
+
+@pytest.fixture
+def staff_client(client: Client) -> Client:
+    """Sign a superuser in to the test client.
+
+    Args:
+        client (Client): Django's test client.
+
+    Returns:
+        Client: The same client, signed in as a superuser.
+    """
+    client.force_login(User.objects.create_superuser("admin@brainpint.test", PASSWORD))
+    return client
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "/admin/",
+        "/admin/accounts/user/",
+        "/admin/accounts/user/?q=redlion",
+        "/admin/accounts/user/add/",
+        "/admin/accounts/organisation/",
+        "/admin/accounts/organisation/?q=red",
+        "/admin/accounts/organisation/add/",
+        "/admin/accounts/venue/",
+        "/admin/accounts/venue/?q=bar",
+        "/admin/accounts/venue/add/",
+    ],
+)
+def test_admin_pages_load(staff_client: Client, host: User, url: str) -> None:
+    """Every list, search and add page opens without an error.
+
+    Args:
+        staff_client (Client): A client signed in as a superuser.
+        host (User): A host, so the lists are not empty.
+        url (str): The admin page to open.
+    """
+    response = staff_client.get(url)
+
+    assert response.status_code == 200
+
+
+def test_user_page_shows_the_password_hash_not_the_password(
+    staff_client: Client, host: User
+) -> None:
+    """Staff see the hashing algorithm, never a usable password.
+
+    Args:
+        staff_client (Client): A client signed in as a superuser.
+        host (User): The host whose page is opened.
+    """
+    response = staff_client.get(f"/admin/accounts/user/{host.pk}/change/")
+
+    assertContains(response, "sam@redlion.test")
+    assertContains(response, "pbkdf2_sha256")
+    assertNotContains(response, PASSWORD)
+
+
+def test_organisation_page_lists_its_venues(
+    staff_client: Client, organisation: Organisation
+) -> None:
+    """An organisation's venues are shown and editable on its page.
+
+    Args:
+        staff_client (Client): A client signed in as a superuser.
+        organisation (Organisation): An organisation with one venue.
+    """
+    Venue.objects.create(organisation=organisation, name="Main Bar")
+
+    response = staff_client.get(f"/admin/accounts/organisation/{organisation.pk}/change/")
+
+    assertContains(response, "Main Bar")
+
+
+def test_staff_can_add_a_host_to_an_organisation(
+    staff_client: Client, organisation: Organisation
+) -> None:
+    """The add-user form creates a host with a hashed password.
+
+    Args:
+        staff_client (Client): A client signed in as a superuser.
+        organisation (Organisation): The organisation the new host
+            joins.
+    """
+    response = staff_client.post(
+        "/admin/accounts/user/add/",
+        {
+            "email": "alex@redlion.test",
+            "organisation": organisation.pk,
+            "usable_password": "true",
+            "password1": PASSWORD,
+            "password2": PASSWORD,
+        },
+    )
+
+    user = User.objects.get(email="alex@redlion.test")
+    assertRedirects(response, f"/admin/accounts/user/{user.pk}/change/")
+    assert user.organisation == organisation
+    assert user.check_password(PASSWORD)
+    assert not user.is_staff
+
+
+def test_hosts_cannot_open_the_admin(client: Client, host: User) -> None:
+    """A signed-in host who is not staff is sent to the admin sign-in.
+
+    Args:
+        client (Client): Django's test client.
+        host (User): A host without staff rights.
+    """
+    client.force_login(host)
+
+    response = client.get("/admin/")
+
+    assertRedirects(response, "/admin/login/?next=/admin/")

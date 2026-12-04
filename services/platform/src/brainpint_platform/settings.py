@@ -11,7 +11,13 @@ import os
 from pathlib import Path
 
 import dj_database_url
+import django_stubs_ext
 from django.core.exceptions import ImproperlyConfigured
+
+# Lets classes such as ModelAdmin take a type at run time
+# (`ModelAdmin[Venue]`), which mypy --strict asks for. Django itself
+# only allows this on a few classes.
+django_stubs_ext.monkeypatch()
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -86,7 +92,18 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "brainpint_platform.accounts",
 ]
+
+# Our own user model, which signs in by email. It must be set before
+# the first migration: swapping it later is very hard.
+AUTH_USER_MODEL = "accounts.User"
+
+# Where sign-in lives, and where hosts land after signing in or out.
+# These are URL names, so the paths can change without touching them.
+LOGIN_URL = "accounts:sign_in"
+LOGIN_REDIRECT_URL = "accounts:home"
+LOGOUT_REDIRECT_URL = "accounts:sign_in"
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
@@ -94,6 +111,10 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    # Every page needs a signed-in user unless its view is marked
+    # @login_not_required. It must come after AuthenticationMiddleware,
+    # which sets request.user.
+    "django.contrib.auth.middleware.LoginRequiredMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]

@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+
+{% block title %}Sign in{% endblock %}
+
+{% block content %}
+  <h1>Sign in</h1>
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {{ form }}
+    {# LoginView sends visitors back to the page they asked for. #}
+    <input type="hidden" name="next" value="{{ next }}">
+    <button type="submit">Sign in</button>
+  </form>
+  <p>New here? <a href="{% url 'accounts:sign_up' %}">Sign up</a>.</p>
+{% endblock %}
