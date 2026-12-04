@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}brainpint{% endblock %} · brainpint</title>
+  {# A plain stylesheet for now; the Figma tokens from BP-005 replace it. #}
+  <style>
+    :root { color-scheme: light dark; font-family: system-ui, sans-serif; line-height: 1.5; }
+    body { margin: 0 auto; max-width: 32rem; padding: 1rem; }
+    header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+    label { display: block; font-weight: 600; margin-top: 1rem; }
+    input { box-sizing: border-box; width: 100%; padding: 0.6rem; font: inherit; }
+    button { margin-top: 1.5rem; padding: 0.6rem 1.2rem; font: inherit; min-height: 44px; }
+    .helptext, .helptext ul { font-size: 0.9rem; }
+    .errorlist { color: #b00020; padding-left: 1.2rem; }
+    :focus-visible { outline: 3px solid #1a73e8; outline-offset: 2px; }
+  </style>
+</head>
+<body>
+  <header>
+    <a href="{% url 'accounts:home' %}">brainpint</a>
+    {% if user.is_authenticated %}
+      {# Sign-out is a POST with a CSRF token, never a plain link. #}
+      <form method="post" action="{% url 'accounts:sign_out' %}">
+        {% csrf_token %}
+        <button type="submit">Sign out</button>
+      </form>
+    {% endif %}
+  </header>
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

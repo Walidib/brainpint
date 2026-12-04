@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+
+{% block title %}Home{% endblock %}
+
+{% block content %}
+  <h1>{{ user.organisation.name|default:"brainpint staff" }}</h1>
+  <p>Signed in as {{ user.email }}.</p>
+  <p>Your quizzes and games will appear here.</p>
+{% endblock %}

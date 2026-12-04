@@ -1,10 +1,13 @@
 """Views for the platform as a whole rather than for one app."""
 
+from django.contrib.auth.decorators import login_not_required
 from django.db import DatabaseError, connection
 from django.http import HttpRequest, JsonResponse
 from django.views.decorators.http import require_GET
 
 
+# Probes never sign in, so the health check must stay public.
+@login_not_required
 @require_GET
 def healthz(request: HttpRequest) -> JsonResponse:
     """Report whether the platform is up and can reach its database.
