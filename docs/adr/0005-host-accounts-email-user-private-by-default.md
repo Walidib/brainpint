@@ -1,6 +1,7 @@
 # 0005: Host accounts: an email-only user model, private by default
 
-- **Status:** Accepted
+- **Status:** Accepted; the link from host to organisation is superseded
+  by [0006](0006-hosts-join-organisations-through-memberships.md)
 - **Date:** 2026-12-04
 - **Task:** BP-010
 

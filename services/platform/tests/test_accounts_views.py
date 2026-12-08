@@ -5,10 +5,10 @@ from collections.abc import Iterator
 import pytest
 from django.test import Client
 from django.urls import URLPattern, URLResolver, get_resolver
-from pytest_django.asserts import assertContains, assertRedirects
+from pytest_django.asserts import assertContains, assertNotContains, assertRedirects
 
 from brainpint_platform.accounts.forms import SignUpForm
-from brainpint_platform.accounts.models import Organisation, User
+from brainpint_platform.accounts.models import Membership, Organisation, User
 
 pytestmark = pytest.mark.django_db
 
@@ -121,6 +121,7 @@ def test_sign_up_creates_the_organisation_and_host_and_signs_in(client: Client) 
     user = User.objects.get(email="jo@crown.test")
     assert user.organisation is not None
     assert user.organisation.name == "The Crown"
+    assert user.memberships.get().role == Membership.Role.OWNER
     assert user.check_password(PASSWORD)
     assert client.session["_auth_user_id"] == str(user.pk)
 
@@ -315,3 +316,18 @@ def test_sign_out_ends_the_session(client: Client, host: User) -> None:
 
     assertRedirects(response, "/accounts/sign-in/")
     assert "_auth_user_id" not in client.session
+
+
+def test_staff_see_an_admin_link_and_hosts_do_not(client: Client, host: User) -> None:
+    """Only staff get a link to the Django admin in the header.
+
+    Args:
+        client (Client): Django's test client.
+        host (User): A host without staff rights.
+    """
+    client.force_login(host)
+    assertNotContains(client.get("/"), 'href="/admin/"')
+
+    staff = User.objects.create_superuser("admin@brainpint.test", PASSWORD)
+    client.force_login(staff)
+    assertContains(client.get("/"), 'href="/admin/"')

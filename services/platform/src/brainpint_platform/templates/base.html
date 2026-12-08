@@ -8,7 +8,8 @@
   <style>
     :root { color-scheme: light dark; font-family: system-ui, sans-serif; line-height: 1.5; }
     body { margin: 0 auto; max-width: 32rem; padding: 1rem; }
-    header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+    header, header nav { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+    header nav button { margin-top: 0; }
     label { display: block; font-weight: 600; margin-top: 1rem; }
     input { box-sizing: border-box; width: 100%; padding: 0.6rem; font: inherit; }
     button { margin-top: 1.5rem; padding: 0.6rem 1.2rem; font: inherit; min-height: 44px; }
@@ -21,11 +22,16 @@
   <header>
     <a href="{% url 'accounts:home' %}">brainpint</a>
     {% if user.is_authenticated %}
-      {# Sign-out is a POST with a CSRF token, never a plain link. #}
-      <form method="post" action="{% url 'accounts:sign_out' %}">
-        {% csrf_token %}
-        <button type="submit">Sign out</button>
-      </form>
+      <nav aria-label="Account">
+        {% if user.is_staff %}
+          <a href="{% url 'admin:index' %}">Admin</a>
+        {% endif %}
+        {# Sign-out is a POST with a CSRF token, never a plain link. #}
+        <form method="post" action="{% url 'accounts:sign_out' %}">
+          {% csrf_token %}
+          <button type="submit">Sign out</button>
+        </form>
+      </nav>
     {% endif %}
   </header>
   <main>

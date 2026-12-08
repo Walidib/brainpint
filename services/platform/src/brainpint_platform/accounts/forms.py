@@ -6,7 +6,7 @@ from django import forms
 from django.contrib.auth.forms import BaseUserCreationForm
 from django.db import transaction
 
-from brainpint_platform.accounts.models import Organisation, User
+from brainpint_platform.accounts.models import Membership, Organisation, User
 
 
 class SignUpForm(BaseUserCreationForm[User]):
@@ -17,14 +17,19 @@ class SignUpForm(BaseUserCreationForm[User]):
     organisation's name and saves both records together.
 
     Attributes:
-        organisation_name (forms.CharField): The name of the pub or
-            quiz business, which becomes the new organisation.
+        organisation_name (forms.CharField): The name of the pub, quiz
+            business or group of friends, which becomes the new
+            organisation. Someone quizzing with friends gets a
+            personal organisation of one.
     """
 
     organisation_name = forms.CharField(
-        label="Pub or quiz name",
+        label="Your pub, quiz or group name",
         max_length=Organisation._meta.get_field("name").max_length,
-        help_text="The name your players will know you by, for example The Red Lion.",
+        help_text=(
+            "The name your players will know you by, for example The Red Lion"
+            " or Friday Night Friends."
+        ),
         widget=forms.TextInput(attrs={"autocomplete": "organization"}),
     )
 
@@ -63,12 +68,13 @@ class SignUpForm(BaseUserCreationForm[User]):
 
     @transaction.atomic
     def save(self, commit: bool = True) -> User:
-        """Create the organisation, then the host who belongs to it.
+        """Create the organisation, the host, and the host's membership.
 
         `transaction.atomic` makes both inserts one database
-        transaction: if saving the host fails, the organisation is
-        rolled back too, so there is never an organisation with no one
-        to sign in to it.
+        transaction: if saving the host or membership fails, the
+        organisation is rolled back too, so there is never an
+        organisation with no one to sign in to it. Whoever signs up
+        becomes the organisation's owner.
 
         Args:
             commit (bool): Must be True. A form that saves two records
@@ -84,7 +90,6 @@ class SignUpForm(BaseUserCreationForm[User]):
         if not commit:
             raise ValueError("SignUpForm always saves; commit=False is not supported")
         organisation = Organisation.objects.create(name=self.cleaned_data["organisation_name"])
-        user = super().save(commit=False)
-        user.organisation = organisation
-        user.save()
+        user = super().save()
+        Membership.objects.create(user=user, organisation=organisation, role=Membership.Role.OWNER)
         return user

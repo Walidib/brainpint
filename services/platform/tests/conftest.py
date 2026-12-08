@@ -6,7 +6,7 @@ available to the tests in this folder, with no import needed.
 
 import pytest
 
-from brainpint_platform.accounts.models import Organisation, User
+from brainpint_platform.accounts.models import Membership, Organisation, User
 
 # A password that passes every AUTH_PASSWORD_VALIDATORS rule. It is a
 # test value only and never used outside the test database.
@@ -29,7 +29,7 @@ def organisation(db: None) -> Organisation:
 
 @pytest.fixture
 def host(organisation: Organisation) -> User:
-    """Create a host who belongs to `organisation`.
+    """Create a host who owns `organisation`.
 
     Args:
         organisation (Organisation): The host's organisation, from the
@@ -37,6 +37,9 @@ def host(organisation: Organisation) -> User:
 
     Returns:
         User: A saved host, sam@redlion.test, whose password is
-            `HOST_PASSWORD`.
+            `HOST_PASSWORD`, with an owner membership of
+            `organisation`.
     """
-    return User.objects.create_user("sam@redlion.test", HOST_PASSWORD, organisation=organisation)
+    user = User.objects.create_user("sam@redlion.test", HOST_PASSWORD)
+    Membership.objects.create(user=user, organisation=organisation, role=Membership.Role.OWNER)
+    return user

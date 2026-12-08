@@ -10,8 +10,10 @@ from typing import Any, ClassVar
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
 from django.contrib.auth.forms import AdminUserCreationForm, UserChangeForm
+from django.db.models import QuerySet
+from django.http import HttpRequest
 
-from brainpint_platform.accounts.models import Organisation, User, Venue
+from brainpint_platform.accounts.models import Membership, Organisation, User, Venue
 
 
 class UserAdminChangeForm(UserChangeForm[User]):
@@ -41,8 +43,9 @@ class UserAdminChangeForm(UserChangeForm[User]):
 class UserAdminCreationForm(AdminUserCreationForm[User]):
     """The form for adding a user in the admin.
 
-    It asks for an email address and organisation, and lets staff
-    choose whether the account gets a password now.
+    It asks for an email address and lets staff choose whether the
+    account gets a password now. The organisation is added on the
+    user's page once they are saved.
     """
 
     class Meta:
@@ -55,7 +58,7 @@ class UserAdminCreationForm(AdminUserCreationForm[User]):
         """
 
         model = User
-        fields: ClassVar[tuple[str, ...]] = ("email", "organisation")
+        fields: ClassVar[tuple[str, ...]] = ("email",)
 
 
 class VenueInline(admin.TabularInline[Venue, Organisation]):
@@ -70,21 +73,54 @@ class VenueInline(admin.TabularInline[Venue, Organisation]):
     extra = 0
 
 
+class OrganisationMembershipInline(admin.TabularInline[Membership, Organisation]):
+    """Lists an organisation's hosts and their roles on its page.
+
+    Attributes:
+        model (type[Membership]): The model shown in the table.
+        extra (int): How many empty rows to offer for new members.
+        autocomplete_fields (tuple[str, ...]): The user is picked with
+            a search box.
+    """
+
+    model = Membership
+    extra = 0
+    autocomplete_fields = ("user",)
+
+
+class UserMembershipInline(admin.TabularInline[Membership, User]):
+    """Shows a user's organisation and role on their page.
+
+    Attributes:
+        model (type[Membership]): The model shown in the table.
+        extra (int): How many empty rows to offer.
+        max_num (int): At most one row, matching the one-organisation
+            rule in the database for the MVP.
+        autocomplete_fields (tuple[str, ...]): The organisation is
+            picked with a search box.
+    """
+
+    model = Membership
+    extra = 0
+    max_num = 1
+    autocomplete_fields = ("organisation",)
+
+
 @admin.register(Organisation)
 class OrganisationAdmin(admin.ModelAdmin[Organisation]):
-    """Admin pages for organisations, with their venues inline.
+    """Admin pages for organisations, with hosts and venues inline.
 
     Attributes:
         list_display (tuple[str, ...]): The columns in the list.
         search_fields (tuple[str, ...]): What the search box matches;
             also needed for the organisation picker on users.
-        inlines (tuple[type[VenueInline], ...]): The venue table on
-            each organisation's page.
+        inlines (tuple[type[admin.TabularInline[Any, Any]], ...]): The
+            hosts and venues tables on each organisation's page.
     """
 
     list_display = ("name", "created_at")
     search_fields = ("name",)
-    inlines = (VenueInline,)
+    inlines = (OrganisationMembershipInline, VenueInline)
 
 
 @admin.register(Venue)
@@ -119,16 +155,14 @@ class UserAdmin(DjangoUserAdmin[User]):
         form (type[UserAdminChangeForm]): The form for editing a user.
         add_form (type[UserAdminCreationForm]): The form for adding
             one.
+        inlines (tuple[type[UserMembershipInline], ...]): The
+            organisation and role table on a user's page.
         fieldsets (Any): The sections on a user's page.
         add_fieldsets (Any): The sections on the add-user page.
         list_display (tuple[str, ...]): The columns in the list.
         list_filter (tuple[str, ...]): The filters in the sidebar.
         search_fields (tuple[str, ...]): What the search box matches.
         ordering (tuple[str, ...]): The list's sort order.
-        list_select_related (tuple[str, ...]): Fetches each user's
-            organisation in the same query as the list.
-        autocomplete_fields (tuple[str, ...]): Fields picked with a
-            search box instead of a long drop-down.
         filter_horizontal (tuple[str, ...]): Many-to-many fields shown
             as two side-by-side lists.
         readonly_fields (tuple[str, ...]): Fields shown but not
@@ -137,9 +171,10 @@ class UserAdmin(DjangoUserAdmin[User]):
 
     form = UserAdminChangeForm
     add_form = UserAdminCreationForm
+    inlines = (UserMembershipInline,)
     fieldsets = (
         (None, {"fields": ("email", "password")}),
-        ("Organisation", {"fields": ("organisation", "venues")}),
+        ("Venues", {"fields": ("venues",)}),
         (
             "Permissions",
             {"fields": ("is_active", "is_staff", "is_superuser", "groups", "user_permissions")},
@@ -151,15 +186,59 @@ class UserAdmin(DjangoUserAdmin[User]):
             None,
             {
                 "classes": ("wide",),
-                "fields": ("email", "organisation", "usable_password", "password1", "password2"),
+                "fields": ("email", "usable_password", "password1", "password2"),
             },
         ),
     )
-    list_display = ("email", "organisation", "is_staff", "is_active", "last_login")
-    list_filter = ("is_staff", "is_superuser", "is_active", "organisation")
-    search_fields = ("email", "organisation__name")
+    list_display = ("email", "organisation_name", "is_staff", "is_active", "last_login")
+    list_filter = ("is_staff", "is_superuser", "is_active", "memberships__organisation")
+    search_fields = ("email", "memberships__organisation__name")
     ordering = ("email",)
-    list_select_related = ("organisation",)
-    autocomplete_fields = ("organisation",)
     filter_horizontal = ("venues", "groups", "user_permissions")
     readonly_fields = ("last_login", "date_joined")
+
+    def get_inlines(
+        self, request: HttpRequest, obj: User | None
+    ) -> tuple[type[UserMembershipInline], ...]:
+        """Hide the membership table until the user has been saved.
+
+        Args:
+            request (HttpRequest): The admin request.
+            obj (User | None): The user being edited, or None on the
+                add page.
+
+        Returns:
+            tuple[type[UserMembershipInline], ...]: No inlines on the
+                add page; the membership table otherwise.
+        """
+        return () if obj is None else self.inlines
+
+    def get_queryset(self, request: HttpRequest) -> QuerySet[User]:
+        """Fetch every listed user's organisation in one extra query.
+
+        Without this, the organisation column would run one query per
+        row (the N+1 problem). `prefetch_related` is used rather than
+        `select_related` because memberships are a reverse relation.
+
+        Args:
+            request (HttpRequest): The admin request.
+
+        Returns:
+            QuerySet[User]: The users, with memberships and their
+                organisations prefetched.
+        """
+        return super().get_queryset(request).prefetch_related("memberships__organisation")
+
+    @admin.display(description="Organisation")
+    def organisation_name(self, obj: User) -> str:
+        """Show the user's organisation in the list, from the prefetch.
+
+        Args:
+            obj (User): The user in this row.
+
+        Returns:
+            str: The organisation's name, or an empty string for staff
+                with none.
+        """
+        membership = next(iter(obj.memberships.all()), None)
+        return membership.organisation.name if membership else ""

@@ -107,6 +107,10 @@ LOGOUT_REDIRECT_URL = "accounts:sign_in"
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    # Serves the CSS, JavaScript and images under STATIC_URL, since
+    # gunicorn and Lambda serve only Python responses. It goes straight
+    # after SecurityMiddleware so static files skip everything below.
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -169,7 +173,29 @@ USE_I18N = True
 USE_TZ = True
 
 STATIC_URL = "static/"
+# `collectstatic` copies every app's static files here; the Docker image
+# does this at build time (see the platform Dockerfile).
 STATIC_ROOT = os.environ.get("DJANGO_STATIC_ROOT", str(BASE_DIR.parent.parent / "staticfiles"))
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    # Production gets compressed files with a hash of their content in
+    # the name (base.3f2a1c.css), so browsers can cache them for a year
+    # and still fetch a new version the moment it changes. That needs
+    # `collectstatic` first, so local runs and tests use plain names.
+    "staticfiles": {
+        "BACKEND": (
+            "whitenoise.storage.CompressedManifestStaticFilesStorage"
+            if IS_PRODUCTION
+            else "whitenoise.storage.CompressedStaticFilesStorage"
+        ),
+    },
+}
+# Outside production, serve files straight from each app's static
+# folder and look for them on each request, so runserver and tests need
+# no `collectstatic` and see edits at once. Production indexes the
+# collected files once, at start-up.
+WHITENOISE_USE_FINDERS = not IS_PRODUCTION
+WHITENOISE_AUTOREFRESH = not IS_PRODUCTION
 
 # Cookies only over HTTPS outside local development.
 SESSION_COOKIE_SECURE = IS_PRODUCTION

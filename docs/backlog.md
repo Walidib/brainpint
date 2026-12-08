@@ -72,7 +72,7 @@ The MVP is the line: individual players, timers, multiple choice and true or fal
 
 *Target:* 2026-12-20
 
-- [ ] **BP-030 Start a game.** Django freezes the chosen questions into a game snapshot, writes it to the game state store (Redis adapter) and publishes `game.created` (in-memory or Redis event bus for now). The app shows a short game code and a QR code.
+- [ ] **BP-030 Start a game.** Django freezes the chosen questions into a game snapshot, writes it to the game state store (Redis adapter) and publishes `game.created` (in-memory or Redis event bus for now). The app shows a short game code and a QR code. A game's venue is optional: a game between friends has none.
   *Done when:* starting a game writes the snapshot to Redis and shows the code and QR code.
 - [ ] **BP-031 Join a game.** A FastAPI endpoint to join with a nickname and an optional extra-time choice, returning a short-lived signed player token (valid until the game ends) with an opaque player ID; the free tier's player limit is checked here.
   *Done when:* tests cover joining, a duplicate nickname, a bad code and a full game, and a player who comes back with their token (after a phone lock, a refresh or a lost connection) is the same player with the same score.
@@ -278,7 +278,7 @@ Organisers add players' email addresses or phone numbers to a game, and each pla
   *Done when:* both question types play end to end.
 - [ ] **BP-156 Speed bonuses.** Fair timing that allows for clock differences across phones.
   *Done when:* property tests show the same answer time scores the same on any phone.
-- [ ] **BP-157 Venue and quizmaster plans.** Venue subscription, pay per event and quizmaster plans in Stripe test mode, with usage metering from game events.
+- [ ] **BP-157 Venue and quizmaster plans.** Venue subscription, pay per event and quizmaster plans in Stripe test mode, with usage metering from game events. Add a kind to `Organisation` (business or personal) so a group of friends can get personal pricing.
   *Done when:* a venue's monthly usage totals correctly from events.
 - [ ] **BP-158 Bedrock AgentCore quiz agent.** An agent that builds a themed quiz from a brief, with limits on its tools and prompt-injection defences.
   *Done when:* the agent builds a quiz and refuses an injected instruction.

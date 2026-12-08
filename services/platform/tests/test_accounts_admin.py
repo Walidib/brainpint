@@ -6,10 +6,12 @@ names one.
 """
 
 import pytest
+from django.db import connection
 from django.test import Client
+from django.test.utils import CaptureQueriesContext
 from pytest_django.asserts import assertContains, assertNotContains, assertRedirects
 
-from brainpint_platform.accounts.models import Organisation, User, Venue
+from brainpint_platform.accounts.models import Membership, Organisation, User, Venue
 
 pytestmark = pytest.mark.django_db
 
@@ -74,37 +76,36 @@ def test_user_page_shows_the_password_hash_not_the_password(
     assertNotContains(response, PASSWORD)
 
 
-def test_organisation_page_lists_its_venues(
-    staff_client: Client, organisation: Organisation
+def test_organisation_page_lists_its_hosts_and_venues(
+    staff_client: Client, organisation: Organisation, host: User
 ) -> None:
-    """An organisation's venues are shown and editable on its page.
+    """An organisation's members and venues are shown on its page.
 
     Args:
         staff_client (Client): A client signed in as a superuser.
         organisation (Organisation): An organisation with one venue.
+        host (User): Its owner.
     """
     Venue.objects.create(organisation=organisation, name="Main Bar")
 
     response = staff_client.get(f"/admin/accounts/organisation/{organisation.pk}/change/")
 
     assertContains(response, "Main Bar")
+    assertContains(response, "sam@redlion.test")
 
 
-def test_staff_can_add_a_host_to_an_organisation(
-    staff_client: Client, organisation: Organisation
-) -> None:
-    """The add-user form creates a host with a hashed password.
+def test_staff_can_add_a_user(staff_client: Client) -> None:
+    """The add-user form creates a user with a hashed password.
+
+    The organisation is added afterwards, on the user's own page.
 
     Args:
         staff_client (Client): A client signed in as a superuser.
-        organisation (Organisation): The organisation the new host
-            joins.
     """
     response = staff_client.post(
         "/admin/accounts/user/add/",
         {
             "email": "alex@redlion.test",
-            "organisation": organisation.pk,
             "usable_password": "true",
             "password1": PASSWORD,
             "password2": PASSWORD,
@@ -113,9 +114,48 @@ def test_staff_can_add_a_host_to_an_organisation(
 
     user = User.objects.get(email="alex@redlion.test")
     assertRedirects(response, f"/admin/accounts/user/{user.pk}/change/")
-    assert user.organisation == organisation
     assert user.check_password(PASSWORD)
+    assert user.organisation is None
     assert not user.is_staff
+
+
+def test_user_page_shows_the_organisation_and_role(staff_client: Client, host: User) -> None:
+    """A user's page has the membership table, with one row at most.
+
+    Args:
+        staff_client (Client): A client signed in as a superuser.
+        host (User): A host who owns The Red Lion.
+    """
+    response = staff_client.get(f"/admin/accounts/user/{host.pk}/change/")
+
+    assertContains(response, "The Red Lion")
+    assertContains(response, 'name="memberships-MAX_NUM_FORMS" value="1"')
+
+
+def test_user_list_runs_the_same_queries_however_many_users(
+    staff_client: Client, organisation: Organisation, host: User
+) -> None:
+    """The organisation column does not cost one query per row.
+
+    The list is loaded with one host, then with four; the number of
+    queries must not grow. This is how an N+1 problem is caught.
+
+    Args:
+        staff_client (Client): A client signed in as a superuser.
+        organisation (Organisation): The Red Lion.
+        host (User): Its owner.
+    """
+    with CaptureQueriesContext(connection) as one_host:
+        response = staff_client.get("/admin/accounts/user/")
+    assertContains(response, "The Red Lion")
+
+    for name in ("alex", "jo", "kim"):
+        user = User.objects.create_user(f"{name}@redlion.test", PASSWORD)
+        Membership.objects.create(user=user, organisation=organisation)
+    with CaptureQueriesContext(connection) as four_hosts:
+        staff_client.get("/admin/accounts/user/")
+
+    assert len(four_hosts) == len(one_host)
 
 
 def test_hosts_cannot_open_the_admin(client: Client, host: User) -> None:

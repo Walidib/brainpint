@@ -27,6 +27,12 @@ COPY . /app
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --locked --no-dev --package brainpint-platform --no-editable
 
+# Gather every app's static files (the admin's CSS and JS, ours) into
+# one folder for WhiteNoise to serve. Settings load without a database
+# or secrets outside production, so this needs neither.
+RUN DJANGO_SETTINGS_MODULE=brainpint_platform.settings DJANGO_STATIC_ROOT=/app/staticfiles \
+    /app/.venv/bin/python -m django collectstatic --noinput
+
 
 # ---- runtime: small image with only the virtual environment, run as non-root ----
 FROM python:3.14-slim AS runtime
@@ -34,9 +40,11 @@ FROM python:3.14-slim AS runtime
 RUN groupadd --system app && useradd --system --gid app --no-create-home app
 
 COPY --from=builder --chown=app:app /app/.venv /app/.venv
+COPY --from=builder --chown=app:app /app/staticfiles /app/staticfiles
 
 ENV PATH="/app/.venv/bin:$PATH" \
     DJANGO_SETTINGS_MODULE=brainpint_platform.settings \
+    DJANGO_STATIC_ROOT=/app/staticfiles \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1
 

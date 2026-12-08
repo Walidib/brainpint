@@ -2,7 +2,7 @@
 
 One short record per significant decision, especially anything that
 affects cost. Copy [template.md](template.md) to the next number
-(`0006-short-title.md`), fill it in, and keep it to a page.
+(`0007-short-title.md`), fill it in, and keep it to a page.
 
 A record is never edited to change its decision: write a new one and
 mark the old one "Superseded by NNNN".
@@ -13,4 +13,5 @@ mark the old one "Superseded by NNNN".
 | [0002](0002-ports-and-adapters.md) | Ports and adapters around the game core | Accepted |
 | [0003](0003-polling-before-websockets.md) | Polling before WebSockets | Accepted |
 | [0004](0004-aws-account-structure.md) | AWS accounts: an organisation with separate management and dev accounts | Accepted |
-| [0005](0005-host-accounts-email-user-private-by-default.md) | Host accounts: an email-only user model, private by default | Accepted |
+| [0005](0005-host-accounts-email-user-private-by-default.md) | Host accounts: an email-only user model, private by default | Accepted; organisation link superseded by 0006 |
+| [0006](0006-hosts-join-organisations-through-memberships.md) | Hosts join organisations through memberships | Accepted |

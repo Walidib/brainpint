@@ -1,9 +1,11 @@
 """Models for host accounts.
 
-The shape is organisation, then venues, then hosts: a pub company or
-quiz business (the organisation) runs quizzes at one or more venues,
-and its hosts sign in to run them. The MVP has one host per
-organisation, but the tables allow more from the start.
+The shape is organisation, then venues, then hosts: a pub company,
+quiz business or group of friends (the organisation) runs quizzes at
+one or more venues, and its hosts sign in to run them. A host joins an
+organisation through a membership, which records their role. The MVP
+allows one organisation per host; the tables allow more later, for
+freelance quizmasters who work for several pubs.
 
 Only hosts have accounts. Players never sign in: they join a game with
 a code and a nickname, so nothing here describes a player.
@@ -200,9 +202,9 @@ class User(AbstractBaseUser, PermissionsMixin):
             account.
         is_staff (bool): True lets the user into the Django admin.
         date_joined (datetime): When the account was created.
-        organisation (Organisation | None): The organisation the host
-            works for. None for our own staff, who belong to none. An
-            organisation that still has hosts cannot be deleted.
+        organisations (ManyRelatedManager[Organisation]): The
+            organisations the host belongs to, through `Membership`.
+            At most one for now; none for our own staff.
         venues (ManyRelatedManager[Venue]): The venues the host runs
             quizzes at, all in their own organisation.
         USERNAME_FIELD (str): The field Django's sign-in matches on.
@@ -216,12 +218,8 @@ class User(AbstractBaseUser, PermissionsMixin):
     is_active = models.BooleanField(default=True)
     is_staff = models.BooleanField(default=False)
     date_joined = models.DateTimeField(default=timezone.now)
-    organisation = models.ForeignKey(
-        Organisation,
-        on_delete=models.PROTECT,
-        null=True,
-        blank=True,
-        related_name="hosts",
+    organisations = models.ManyToManyField(
+        Organisation, through="Membership", related_name="hosts", blank=True
     )
     venues = models.ManyToManyField(Venue, blank=True, related_name="hosts")
 
@@ -250,3 +248,76 @@ class User(AbstractBaseUser, PermissionsMixin):
             str: The email address.
         """
         return self.email
+
+    @property
+    def organisation(self) -> Organisation | None:
+        """The organisation the host works for, while there is only one.
+
+        Code and templates use this instead of `organisations` so that
+        allowing several organisations later changes one place: this
+        property becomes "the organisation chosen for this session".
+
+        Returns:
+            Organisation | None: The host's organisation, or None for
+                staff who belong to none.
+        """
+        membership = self.memberships.select_related("organisation").first()
+        return membership.organisation if membership else None
+
+
+class Membership(models.Model):
+    """Links a host to an organisation, with their role in it.
+
+    Attributes:
+        user (User): The host. Deleting the user deletes their
+            memberships.
+        organisation (Organisation): The organisation. An organisation
+            that still has members cannot be deleted.
+        role (str): What the host may do: an owner manages the
+            organisation (and later its billing); a host runs quizzes.
+        created_at (datetime): When the host joined.
+    """
+
+    class Role(models.TextChoices):
+        """The roles a member can have.
+
+        Attributes:
+            OWNER (str): Manages the organisation, its hosts and, later,
+                its billing. Whoever signs up is the owner.
+            HOST (str): Builds and runs quizzes.
+        """
+
+        OWNER = "owner", "Owner"
+        HOST = "host", "Host"
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="memberships")
+    organisation = models.ForeignKey(
+        Organisation, on_delete=models.PROTECT, related_name="memberships"
+    )
+    role = models.CharField(max_length=10, choices=Role.choices, default=Role.HOST)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        """Database options for memberships.
+
+        Attributes:
+            constraints (list[models.BaseConstraint]): A host is in an
+                organisation at most once; and, for the MVP, a host is
+                in at most one organisation. Dropping the second
+                constraint is what lets a freelancer join several.
+        """
+
+        constraints: ClassVar[list[models.BaseConstraint]] = [
+            models.UniqueConstraint(
+                fields=["user", "organisation"], name="accounts_membership_unique"
+            ),
+            models.UniqueConstraint(fields=["user"], name="accounts_membership_one_org_per_user"),
+        ]
+
+    def __str__(self) -> str:
+        """Show the membership as who, where and in what role.
+
+        Returns:
+            str: For example "sam@redlion.test, owner at The Red Lion".
+        """
+        return f"{self.user}, {self.role} at {self.organisation}"

@@ -1,4 +1,4 @@
-"""Tests for the accounts models: users, organisations and venues.
+"""Tests for the accounts models: users, organisations, venues, members.
 
 These run against real PostgreSQL, so the database's own constraints
 are tested, not only the Python code.
@@ -8,7 +8,7 @@ import pytest
 from django.db import IntegrityError
 from django.db.models import ProtectedError
 
-from brainpint_platform.accounts.models import Organisation, User, Venue
+from brainpint_platform.accounts.models import Membership, Organisation, User, Venue
 
 pytestmark = pytest.mark.django_db
 
@@ -126,9 +126,8 @@ def test_a_host_can_run_several_venues_and_a_venue_can_have_several_hosts(
     """
     bar = Venue.objects.create(organisation=organisation, name="Main Bar")
     garden = Venue.objects.create(organisation=organisation, name="Beer Garden")
-    relief = User.objects.create_user(
-        "alex@redlion.test", "correct-horse-battery-9", organisation=organisation
-    )
+    relief = User.objects.create_user("alex@redlion.test", "correct-horse-battery-9")
+    Membership.objects.create(user=relief, organisation=organisation)
 
     host.venues.add(bar, garden)
     relief.venues.add(bar)
@@ -176,3 +175,67 @@ def test_models_show_as_their_names(organisation: Organisation, host: User) -> N
     assert str(organisation) == "The Red Lion"
     assert str(venue) == "Main Bar"
     assert str(host) == "sam@redlion.test"
+
+
+def test_host_knows_their_organisation_through_their_membership(
+    organisation: Organisation, host: User
+) -> None:
+    """`user.organisation` reads the host's one membership.
+
+    Args:
+        organisation (Organisation): The organisation the host owns.
+        host (User): The host.
+    """
+    assert host.organisation == organisation
+    assert list(host.organisations.all()) == [organisation]
+    assert host.memberships.get().role == Membership.Role.OWNER
+
+
+def test_a_new_member_is_a_host_unless_told_otherwise(organisation: Organisation) -> None:
+    """Only sign-up makes owners; anyone else added starts as a host.
+
+    Args:
+        organisation (Organisation): The organisation joined.
+    """
+    user = User.objects.create_user("alex@redlion.test", "correct-horse-battery-9")
+
+    membership = Membership.objects.create(user=user, organisation=organisation)
+
+    assert membership.role == Membership.Role.HOST
+
+
+def test_a_host_belongs_to_at_most_one_organisation_for_now(host: User) -> None:
+    """The MVP rule, enforced by PostgreSQL: one organisation per host.
+
+    Dropping the `accounts_membership_one_org_per_user` constraint is
+    what will let freelance quizmasters join several.
+
+    Args:
+        host (User): A host who already owns The Red Lion.
+    """
+    other = Organisation.objects.create(name="The Crown")
+
+    with pytest.raises(IntegrityError):
+        Membership.objects.create(user=host, organisation=other)
+
+
+def test_deleting_a_user_deletes_their_membership(organisation: Organisation, host: User) -> None:
+    """Memberships go with the user; the organisation stays.
+
+    Args:
+        organisation (Organisation): The organisation the host owns.
+        host (User): The host to delete.
+    """
+    host.delete()
+
+    assert not Membership.objects.exists()
+    assert Organisation.objects.filter(pk=organisation.pk).exists()
+
+
+def test_membership_shows_who_where_and_role(host: User) -> None:
+    """The admin shows memberships as readable text.
+
+    Args:
+        host (User): A host who owns The Red Lion.
+    """
+    assert str(host.memberships.get()) == "sam@redlion.test, owner at The Red Lion"

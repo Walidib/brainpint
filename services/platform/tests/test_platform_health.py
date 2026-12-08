@@ -84,3 +84,18 @@ def test_healthz_only_answers_get(client: Client) -> None:
     response = client.post("/healthz")
 
     assert response.status_code == 405
+
+
+def test_static_files_are_served_without_signing_in(client: Client) -> None:
+    """WhiteNoise serves the admin's CSS to anyone, signed in or not.
+
+    Static files are answered by WhiteNoise before the sign-in check,
+    so the admin's sign-in page is styled too.
+
+    Args:
+        client (Client): Django's test client, signed out.
+    """
+    response = client.get("/static/admin/css/base.css")
+
+    assert response.status_code == 200
+    assert response["Content-Type"].startswith("text/css")
