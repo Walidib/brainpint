@@ -1,0 +1,72 @@
+{# One round. Its title and category save as soon as they change, #}
+{# swapping only this round; the buttons below swap the whole list. #}
+<li id="round-{{ round.pk }}">
+  <h3>Round {{ round.position }}: {{ round.display_title }}</h3>
+  <form method="post" action="{% url 'quizzes:round_update' pk=round.quiz_id round_pk=round.pk %}"
+        hx-post="{% url 'quizzes:round_update' pk=round.quiz_id round_pk=round.pk %}"
+        hx-trigger="change" hx-target="#round-{{ round.pk }}" hx-swap="outerHTML">
+    {% csrf_token %}
+    {{ form }}
+    {# Without JavaScript nothing saves on change, so offer a button. #}
+    <noscript><button type="submit">Save round</button></noscript>
+  </form>
+  <p role="status">{{ message }}</p>
+
+  <h4>{{ entries|length }} of {{ max_questions }} question{{ max_questions|pluralize }}</h4>
+  {% if entries %}
+    <ol class="questions">
+      {% for entry in entries %}
+        <li>
+          {{ entry.question.prompt }}
+          <form method="post" action="{% url 'quizzes:question_remove' pk=round.quiz_id round_pk=round.pk entry_pk=entry.pk %}"
+                hx-post="{% url 'quizzes:question_remove' pk=round.quiz_id round_pk=round.pk entry_pk=entry.pk %}"
+                hx-target="#round-{{ round.pk }}" hx-swap="outerHTML">
+            {% csrf_token %}
+            <button type="submit" class="small" aria-label="Remove question {{ forloop.counter }} from round {{ round.position }}">Remove</button>
+          </form>
+        </li>
+      {% endfor %}
+    </ol>
+  {% endif %}
+
+  {% if room %}
+    {# Fill at random: tops the round up from its category (any, for a mixed bag). #}
+    <form class="inline" method="post" action="{% url 'quizzes:round_fill' pk=round.quiz_id round_pk=round.pk %}"
+          hx-post="{% url 'quizzes:round_fill' pk=round.quiz_id round_pk=round.pk %}"
+          hx-target="#round-{{ round.pk }}" hx-swap="outerHTML">
+      {% csrf_token %}
+      <label for="fill-{{ round.pk }}">Fill at random up to</label>
+      <input id="fill-{{ round.pk }}" name="up_to" type="number" inputmode="numeric"
+             min="1" max="{{ max_questions }}" value="{% if entries|length < 10 %}10{% else %}{{ max_questions }}{% endif %}">
+      <button type="submit">Fill at random</button>
+    </form>
+    {% include "quizzes/_picker.html" %}
+  {% endif %}
+  <div class="actions">
+    {% if not first %}
+      <form method="post" action="{% url 'quizzes:round_up' pk=round.quiz_id round_pk=round.pk %}"
+            hx-post="{% url 'quizzes:round_up' pk=round.quiz_id round_pk=round.pk %}"
+            hx-target="#rounds" hx-swap="outerHTML">
+        {% csrf_token %}
+        <button type="submit" aria-label="Move round {{ round.position }} up">Move up</button>
+      </form>
+    {% endif %}
+    {% if not last %}
+      <form method="post" action="{% url 'quizzes:round_down' pk=round.quiz_id round_pk=round.pk %}"
+            hx-post="{% url 'quizzes:round_down' pk=round.quiz_id round_pk=round.pk %}"
+            hx-target="#rounds" hx-swap="outerHTML">
+        {% csrf_token %}
+        <button type="submit" aria-label="Move round {{ round.position }} down">Move down</button>
+      </form>
+    {% endif %}
+    {% if not only_round %}
+      <form method="post" action="{% url 'quizzes:round_delete' pk=round.quiz_id round_pk=round.pk %}"
+            hx-post="{% url 'quizzes:round_delete' pk=round.quiz_id round_pk=round.pk %}"
+            hx-target="#rounds" hx-swap="outerHTML"
+            hx-confirm="Remove round {{ round.position }} and its questions?">
+        {% csrf_token %}
+        <button type="submit" aria-label="Remove round {{ round.position }}">Remove</button>
+      </form>
+    {% endif %}
+  </div>
+</li>

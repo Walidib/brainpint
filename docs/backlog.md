@@ -50,10 +50,12 @@ The MVP is the line: individual players, timers, multiple choice and true or fal
   *Done when:* a host can sign up and sign in, and tests cover the private pages redirecting visitors.
 - [ ] **BP-011 Question bank models.** Packs, questions (multiple choice and true or false), categories (sports, culture, music, film, and more later) and tags, with a draft, review and published workflow, and the Django admin set up properly (filters, search, workflow actions). Each question records its source (curated, host-written or AI-generated).
   *Done when:* questions can be written and published in the admin, and only published questions can be used in a quiz.
-- [ ] **BP-012 Quiz builder.** HTMX pages to create a quiz from packs or your own questions as a set of rounds, each with one category (or a mixed bag), and set the seconds per question.
+- [ ] **BP-012 Quiz builder.** HTMX pages to create a quiz from the question bank as a set of rounds, each with one category (or a mixed bag), picking questions or filling at random, and set the seconds per question. Writing your own questions is BP-014.
   *Done when:* a host can build and save a quiz in the browser.
 - [ ] **BP-013 Curated question packs.** Seed packs from an open trivia source through a management command, with its licence checked and credited on the site.
   *Done when:* running the command twice adds no duplicates, and the credit is shown.
+- [ ] **BP-014 Host-written questions.** Hosts write and edit their own questions in the browser (HTMX, outside the admin), in their organisation's packs, with source "host". Decide who reviews and publishes them: the host alone, another host in the organisation, or brainpint staff.
+  *Done when:* a host can write a question, get it published by the agreed route, and add it to a quiz.
 
 ## Epic 2: Game core
 

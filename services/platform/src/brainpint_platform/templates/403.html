@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+
+{% block title %}Not allowed{% endblock %}
+
+{% block content %}
+  <h1>You can't open this page</h1>
+  {# Django passes the PermissionDenied message as `exception`. #}
+  <p>{{ exception|default:"Your account doesn't have access to it." }}</p>
+  <p><a href="{% url 'accounts:home' %}">Go to your home page</a></p>
+{% endblock %}

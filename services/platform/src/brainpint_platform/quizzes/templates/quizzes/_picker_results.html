@@ -1,0 +1,23 @@
+{# The questions that could join this round. "Add" posts the search #}
+{# too, so the list stays as it was after the round is redrawn. #}
+{% if picker.results %}
+  <ul class="results">
+    {% for question in picker.results %}
+      <li>
+        <span>{{ question.prompt }} <small>({{ question.category.name }}, {{ question.pack.title }})</small></span>
+        <form method="post" action="{% url 'quizzes:question_add' pk=round.quiz_id round_pk=round.pk %}"
+              hx-post="{% url 'quizzes:question_add' pk=round.quiz_id round_pk=round.pk %}"
+              hx-target="#round-{{ round.pk }}" hx-swap="outerHTML">
+          {% csrf_token %}
+          <input type="hidden" name="question" value="{{ question.pk }}">
+          <input type="hidden" name="search" value="{{ picker.search }}">
+          <input type="hidden" name="pack" value="{{ picker.pack_id|default_if_none:'' }}">
+          <button type="submit" class="small" aria-label="Add: {{ question.prompt }}">Add</button>
+        </form>
+      </li>
+    {% endfor %}
+  </ul>
+  {% if picker.more %}<p>Showing the first {{ picker.results|length }}. Search to narrow them down.</p>{% endif %}
+{% else %}
+  <p>No questions match. Only published questions that fit this round's category, and aren't already in the quiz, are listed.</p>
+{% endif %}

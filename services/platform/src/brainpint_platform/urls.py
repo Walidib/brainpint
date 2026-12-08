@@ -9,4 +9,5 @@ urlpatterns = [
     path("healthz", views.healthz, name="healthz"),
     path("admin/", admin.site.urls),
     path("", include("brainpint_platform.accounts.urls")),
+    path("quizzes/", include("brainpint_platform.quizzes.urls")),
 ]

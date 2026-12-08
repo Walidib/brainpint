@@ -1,5 +1,9 @@
 # Install the Git hook once with: uv run pre-commit install
 # Run every hook on the whole repo with: uv run pre-commit run --all-files
+# Vendored files are kept byte for byte as published, so their hashes
+# still match (see static/vendor/README.md): no hook may rewrite them.
+exclude: ^services/platform/src/brainpint_platform/static/vendor/.*\.js$
+
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0

@@ -94,6 +94,7 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "brainpint_platform.accounts",
     "brainpint_platform.questions",
+    "brainpint_platform.quizzes",
 ]
 
 # Our own user model, which signs in by email. It must be set before
@@ -174,6 +175,8 @@ USE_I18N = True
 USE_TZ = True
 
 STATIC_URL = "static/"
+# Static files that belong to no single app, such as vendored HTMX.
+STATICFILES_DIRS = [BASE_DIR / "static"]
 # `collectstatic` copies every app's static files here; the Docker image
 # does this at build time (see the platform Dockerfile).
 STATIC_ROOT = os.environ.get("DJANGO_STATIC_ROOT", str(BASE_DIR.parent.parent / "staticfiles"))

@@ -10,9 +10,11 @@ from typing import Any
 import pytest
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
+from django.utils import timezone
 
 from brainpint_platform.accounts.models import Membership, Organisation, User
 from brainpint_platform.questions.models import Category, Option, Pack, Question
+from brainpint_platform.quizzes.models import Quiz, Round
 
 # Moves the test database to some migrations and returns the models as
 # they were there; see the `migrate_to` fixture.
@@ -110,6 +112,61 @@ def question(curated_pack: Pack, music: Category) -> Question:
     return question
 
 
+# Makes a published question; see the `make_question` fixture.
+type MakeQuestion = Callable[..., Question]
+
+
+@pytest.fixture
+def make_question(music: Category, curated_pack: Pack) -> MakeQuestion:
+    """Give the test a way to make complete, published questions.
+
+    Args:
+        music (Category): The default category.
+        curated_pack (Pack): The default pack.
+
+    Returns:
+        MakeQuestion: A function taking a prompt and, optionally,
+            `pack`, `category`, `status` and `answer`, that saves a
+            question with two options (the answer correct) and returns
+            it. It is published unless another status is given.
+    """
+
+    def make(
+        prompt: str,
+        *,
+        pack: Pack | None = None,
+        category: Category | None = None,
+        status: str = Question.Status.PUBLISHED,
+        answer: str = "Yes",
+    ) -> Question:
+        """Save one question; see the fixture's docstring.
+
+        Args:
+            prompt (str): The question text.
+            pack (Pack | None): Its pack; the curated pack if None.
+            category (Category | None): Its category; Music if None.
+            status (str): Its status; published by default.
+            answer (str): The correct option's text.
+
+        Returns:
+            Question: The saved question.
+        """
+        published = status == Question.Status.PUBLISHED
+        question = Question.objects.create(
+            pack=pack or curated_pack,
+            category=category or music,
+            source=Question.Source.CURATED,
+            prompt=prompt,
+            status=status,
+            published_at=timezone.now() if published else None,
+        )
+        Option.objects.create(question=question, position=1, text=answer, is_correct=True)
+        Option.objects.create(question=question, position=2, text="Something else")
+        return question
+
+    return make
+
+
 @pytest.fixture
 def migrate_to(transactional_db: None) -> Iterator[MigrateTo]:
     """Give the test a way to move the database between migrations.
@@ -147,3 +204,35 @@ def migrate_to(transactional_db: None) -> Iterator[MigrateTo]:
     executor = MigrationExecutor(connection)
     executor.loader.build_graph()
     executor.migrate(executor.loader.graph.leaf_nodes())
+
+
+@pytest.fixture
+def film(db: None) -> Category:
+    """Return the Film category, made again if a test emptied it.
+
+    Args:
+        db (None): pytest-django's database access.
+
+    Returns:
+        Category: The category with the slug "film".
+    """
+    category, _ = Category.objects.get_or_create(slug="film", defaults={"name": "Film"})
+    return category
+
+
+@pytest.fixture
+def quiz(host: User) -> Quiz:
+    """Create a quiz for the host's organisation with one mixed round.
+
+    Args:
+        host (User): The host, owner of The Red Lion.
+
+    Returns:
+        Quiz: "Friday quiz", 30 seconds per question, with one empty
+            mixed-bag round at position 1.
+    """
+    organisation = host.organisation
+    assert organisation is not None
+    quiz = Quiz.objects.create(organisation=organisation, title="Friday quiz", created_by=host)
+    Round.objects.create(quiz=quiz, position=1)
+    return quiz

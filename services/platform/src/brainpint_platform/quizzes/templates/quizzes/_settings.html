@@ -1,0 +1,13 @@
+{# The quiz's title and seconds. With JavaScript, saving swaps just this #}
+{# section; without it, the form posts and the page reloads. #}
+<section id="settings" aria-labelledby="settings-heading">
+  <h1 id="settings-heading">{{ quiz.title }}</h1>
+  <form method="post" action="{% url 'quizzes:settings' pk=quiz.pk %}"
+        hx-post="{% url 'quizzes:settings' pk=quiz.pk %}"
+        hx-target="#settings" hx-swap="outerHTML" novalidate>
+    {% csrf_token %}
+    {{ settings_form }}
+    <button type="submit">Save quiz details</button>
+    <p role="status">{% if saved %}Saved.{% endif %}</p>
+  </form>
+</section>

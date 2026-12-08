@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+
+{% block title %}{{ quiz.title }}{% endblock %}
+{% block body_class %}wide{% endblock %}
+
+{% block content %}
+  <p><a href="{% url 'quizzes:list' %}">Back to your quizzes</a></p>
+  {% include "quizzes/_settings.html" %}
+  {% include "quizzes/_rounds.html" %}
+{% endblock %}

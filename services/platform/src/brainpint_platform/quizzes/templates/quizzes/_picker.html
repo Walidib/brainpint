@@ -1,0 +1,24 @@
+{# Search and add questions by hand. The search runs as you type (after #}
+{# a short pause) or when the list opens; without JavaScript, the form #}
+{# loads the builder page again with the results in place. #}
+<details class="picker"{% if picker %} open{% endif %}>
+  <summary>Choose questions</summary>
+  <form method="get" action="{% url 'quizzes:picker' pk=round.quiz_id round_pk=round.pk %}"
+        hx-get="{% url 'quizzes:picker' pk=round.quiz_id round_pk=round.pk %}"
+        hx-target="#picker-results-{{ round.pk }}"
+        hx-trigger="submit, input changed delay:300ms from:find input, change from:find select, toggle from:closest details">
+    <label for="search-{{ round.pk }}">Search questions and answers</label>
+    <input id="search-{{ round.pk }}" name="search" type="search" value="{{ picker.search }}">
+    <label for="pack-{{ round.pk }}">Pack</label>
+    <select id="pack-{{ round.pk }}" name="pack">
+      <option value="">Every pack</option>
+      {% for pack in picker.packs %}
+        <option value="{{ pack.pk }}"{% if pack.pk == picker.pack_id %} selected{% endif %}>{{ pack.title }}</option>
+      {% endfor %}
+    </select>
+    <noscript><button type="submit">Search</button></noscript>
+  </form>
+  <div id="picker-results-{{ round.pk }}" aria-live="polite">
+    {% if picker %}{% include "quizzes/_picker_results.html" %}{% endif %}
+  </div>
+</details>

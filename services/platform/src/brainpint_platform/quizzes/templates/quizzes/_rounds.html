@@ -1,0 +1,22 @@
+{# Every round, in order. Adding, moving and removing rounds swap this #}
+{# whole section, because the other rounds' numbers change too. #}
+<section id="rounds" aria-labelledby="rounds-heading">
+  <h2 id="rounds-heading">Rounds</h2>
+  {# role="status" makes screen readers announce the note politely. #}
+  <p role="status">{{ message }}</p>
+  <ol class="cards">
+    {% for item in rounds %}
+      {# Pass every key round_context() gives, as the HTMX answer for one #}
+      {# round gets them all; a missing one would quietly render empty. #}
+      {% include "quizzes/_round.html" with round=item.round form=item.form entries=item.entries picker=item.picker room=item.room max_questions=item.max_questions message=item.message first=item.first last=item.last only_round=item.only_round %}
+    {% endfor %}
+  </ol>
+  {% if rounds|length < max_rounds %}
+    <form method="post" action="{% url 'quizzes:round_add' pk=quiz.pk %}"
+          hx-post="{% url 'quizzes:round_add' pk=quiz.pk %}"
+          hx-target="#rounds" hx-swap="outerHTML">
+      {% csrf_token %}
+      <button type="submit">Add a round</button>
+    </form>
+  {% endif %}
+</section>

@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+
+{% block title %}Your quizzes{% endblock %}
+
+{% block content %}
+  <h1>Your quizzes</h1>
+  <p><a href="{% url 'quizzes:create' %}">New quiz</a></p>
+  {% if quizzes %}
+    <ul class="cards">
+      {% for quiz in quizzes %}
+        <li>
+          <a href="{% url 'quizzes:builder' pk=quiz.pk %}">{{ quiz.title }}</a>
+          <p>
+            {{ quiz.round_count }} round{{ quiz.round_count|pluralize }},
+            {{ quiz.question_count }} question{{ quiz.question_count|pluralize }},
+            {{ quiz.seconds_per_question }} seconds each
+          </p>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p>You haven't made a quiz yet.</p>
+  {% endif %}
+{% endblock %}

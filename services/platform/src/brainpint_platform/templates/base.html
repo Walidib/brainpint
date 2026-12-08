@@ -1,24 +1,43 @@
-<!doctype html>
+{% load static %}<!doctype html>
 <html lang="en-GB">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}brainpint{% endblock %} · brainpint</title>
+  {# HTMX, vendored and pinned (see static/vendor/README.md). `defer` #}
+  {# runs it after the page is parsed, without blocking the first paint. #}
+  <script src="{% static 'vendor/htmx-2.0.11.min.js' %}" defer></script>
   {# A plain stylesheet for now; the Figma tokens from BP-005 replace it. #}
   <style>
     :root { color-scheme: light dark; font-family: system-ui, sans-serif; line-height: 1.5; }
     body { margin: 0 auto; max-width: 32rem; padding: 1rem; }
+    body.wide { max-width: 48rem; }
     header, header nav { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
     header nav button { margin-top: 0; }
     label { display: block; font-weight: 600; margin-top: 1rem; }
-    input { box-sizing: border-box; width: 100%; padding: 0.6rem; font: inherit; }
+    input, select { box-sizing: border-box; width: 100%; padding: 0.6rem; font: inherit; }
     button { margin-top: 1.5rem; padding: 0.6rem 1.2rem; font: inherit; min-height: 44px; }
     .helptext, .helptext ul { font-size: 0.9rem; }
     .errorlist { color: #b00020; padding-left: 1.2rem; }
+    .cards { list-style: none; padding: 0; }
+    .cards li { border: 1px solid #8884; border-radius: 0.5rem; padding: 0.5rem 1rem; margin-bottom: 0.75rem; }
+    .cards p { margin: 0.25rem 0 0; }
+    .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+    .actions button { margin-top: 0.5rem; }
+    .questions li, .results li { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; padding: 0.25rem 0; }
+    .results { list-style: none; padding: 0; }
+    button.small { margin-top: 0; min-height: 44px; padding: 0.3rem 0.8rem; }
+    form.inline { display: flex; flex-wrap: wrap; align-items: end; gap: 0.5rem; margin-top: 1rem; }
+    form.inline label { margin-top: 0; }
+    form.inline input { width: 5rem; }
+    form.inline button { margin-top: 0; }
+    .picker { margin-top: 1rem; }
+    .picker summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; }
     :focus-visible { outline: 3px solid #1a73e8; outline-offset: 2px; }
   </style>
 </head>
-<body>
+{# Every HTMX request sends the CSRF token, so its POSTs pass Django's check. #}
+<body class="{% block body_class %}{% endblock %}" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
   <header>
     <a href="{% url 'accounts:home' %}">brainpint</a>
     {% if user.is_authenticated %}
