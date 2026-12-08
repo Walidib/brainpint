@@ -5,61 +5,25 @@ the old way, then runs 0002 and checks nothing was lost. It also runs
 the migration backwards, which is what `migrate accounts 0001` does.
 """
 
-from collections.abc import Iterator
+from collections.abc import Callable
 from typing import Any
 
-import pytest
-from django.db import connection
-from django.db.migrations.executor import MigrationExecutor
+# The type of the `migrate_to` fixture in conftest.py, which test
+# modules can't import.
+type MigrateTo = Callable[[list[tuple[str, str]]], Any]
 
 BEFORE = [("accounts", "0001_initial")]
 AFTER = [("accounts", "0002_membership")]
 
 
-def migrate_to(targets: list[tuple[str, str]]) -> Any:
-    """Move the test database to the given migrations.
-
-    Args:
-        targets (list[tuple[str, str]]): (app, migration) pairs to end
-            at, for example [("accounts", "0001_initial")].
-
-    Returns:
-        Any: The app registry as of those migrations, whose models
-            match the database at that point (not models.py).
-    """
-    executor = MigrationExecutor(connection)
-    executor.loader.build_graph()
-    executor.migrate(targets)
-    return executor.loader.project_state(targets).apps
-
-
-@pytest.fixture
-def at_latest_migration(transactional_db: None) -> Iterator[None]:
-    """Put the database back on the newest migrations after the test.
-
-    Other tests expect the newest schema, so this runs even when the
-    test fails.
-
-    Args:
-        transactional_db (None): pytest-django's database access with
-            real commits, which schema changes need.
-
-    Yields:
-        None: Control to the test.
-    """
-    yield
-    executor = MigrationExecutor(connection)
-    executor.loader.build_graph()
-    executor.migrate(executor.loader.graph.leaf_nodes())
-
-
 def test_0002_turns_each_hosts_organisation_into_an_owner_membership(
-    at_latest_migration: None,
+    migrate_to: MigrateTo,
 ) -> None:
     """Hosts keep their organisation, as its owner; staff stay without.
 
     Args:
-        at_latest_migration (None): Restores the schema afterwards.
+        migrate_to (MigrateTo): Moves the database between
+            migrations, and back to the newest afterwards.
     """
     old_apps = migrate_to(BEFORE)
     organisation = old_apps.get_model("accounts", "Organisation").objects.create(
@@ -80,12 +44,13 @@ def test_0002_turns_each_hosts_organisation_into_an_owner_membership(
 
 
 def test_0002_can_be_reversed_without_losing_the_organisation(
-    at_latest_migration: None,
+    migrate_to: MigrateTo,
 ) -> None:
     """Going back to 0001 puts each organisation back on its host.
 
     Args:
-        at_latest_migration (None): Restores the schema afterwards.
+        migrate_to (MigrateTo): Moves the database between
+            migrations, and back to the newest afterwards.
     """
     new_apps = migrate_to(AFTER)
     organisation = new_apps.get_model("accounts", "Organisation").objects.create(

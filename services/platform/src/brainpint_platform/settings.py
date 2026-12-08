@@ -93,6 +93,7 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "brainpint_platform.accounts",
+    "brainpint_platform.questions",
 ]
 
 # Our own user model, which signs in by email. It must be set before
