@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+
+{% block title %}Credits{% endblock %}
+
+{% block content %}
+  <h1>Credits</h1>
+  {% for source in sources %}
+    {% with pack=source.pack %}
+      <section>
+        <h2><a href="{{ pack.source_url }}">{{ pack.source_name }}</a></h2>
+        <p>
+          Questions in these packs come from the
+          <a href="{{ pack.source_url }}">{{ pack.source_name }}</a>, written by its
+          contributors, and are used under the
+          <a href="{{ pack.licence_url }}" rel="license">{{ pack.licence_name }}</a>
+          licence. They were converted to our format, and some may have been edited;
+          changed versions are under the same licence.
+        </p>
+        <ul>
+          {% for title in source.titles %}<li>{{ title }}</li>{% endfor %}
+        </ul>
+      </section>
+    {% endwith %}
+  {% empty %}
+    <p>No questions from outside sources yet.</p>
+  {% endfor %}
+{% endblock %}
