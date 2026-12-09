@@ -33,6 +33,7 @@
     form.inline button { margin-top: 0; }
     .picker { margin-top: 1rem; }
     .picker summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; }
+    footer { margin-top: 3rem; font-size: 0.9rem; }
     :focus-visible { outline: 3px solid #1a73e8; outline-offset: 2px; }
   </style>
 </head>
@@ -56,5 +57,8 @@
   <main>
     {% block content %}{% endblock %}
   </main>
+  <footer>
+    <a href="{% url 'credits' %}">Credits</a>
+  </footer>
 </body>
 </html>

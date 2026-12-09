@@ -18,6 +18,9 @@ from django.utils import timezone
 
 from brainpint_platform.accounts.models import Organisation
 
+# The two options of a true or false question, in display order.
+TRUE_FALSE_TEXTS = ("True", "False")
+
 
 class Category(models.Model):
     """A subject that a round of a quiz can be about, such as "Music".
@@ -104,6 +107,13 @@ class Pack(models.Model):
             record; None once that account is deleted.
         created_at (datetime): When the pack was made.
         updated_at (datetime): When the pack itself was last changed.
+        source_name (str): Where the questions came from, such as
+            "Open Trivia Database"; empty for packs written here.
+        source_url (str): The source's web address, for the credit.
+        licence_name (str): The licence the questions are under, such
+            as "CC BY-SA 4.0"; required when there is a source.
+        licence_url (str): The licence's web address; required when
+            there is a source.
     """
 
     title = models.CharField(max_length=150)
@@ -125,6 +135,30 @@ class Pack(models.Model):
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+    source_name = models.CharField(
+        max_length=100,
+        blank=True,
+        help_text="Where the questions came from. Leave empty for questions written here.",
+    )
+    source_url = models.URLField(blank=True)
+    licence_name = models.CharField(max_length=100, blank=True)
+    licence_url = models.URLField(blank=True)
+
+    class Meta:
+        """Database rules for packs.
+
+        Attributes:
+            constraints (list[models.BaseConstraint]): A pack with a
+                source names its licence and links to it, so the site
+                can always credit it.
+        """
+
+        constraints: ClassVar[list[models.BaseConstraint]] = [
+            models.CheckConstraint(
+                condition=Q(source_name="") | (~Q(licence_name="") & ~Q(licence_url="")),
+                name="questions_pack_source_has_licence",
+            ),
+        ]
 
     def __str__(self) -> str:
         """Show the pack as its title.
@@ -202,6 +236,10 @@ class Question(models.Model):
         updated_at (datetime): When it was last changed.
         published_at (datetime | None): When it was published; set only
             while it is published.
+        external_id (str): The question's identity at its source, such
+            as "opentdb:" and a fingerprint of the original text, so an
+            import can tell which questions it already has; empty for
+            questions written here.
     """
 
     class Kind(models.TextChoices):
@@ -263,6 +301,7 @@ class Question(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     published_at = models.DateTimeField(null=True, blank=True)
+    external_id = models.CharField(max_length=100, blank=True, default="")
 
     objects = QuestionQuerySet.as_manager()
 
@@ -273,7 +312,8 @@ class Question(models.Model):
             constraints (list[models.BaseConstraint]): Kind, source and
                 status hold only their listed values; seconds is empty
                 or 10 to 120; published_at is set exactly when the
-                question is published.
+                question is published; an external ID, when there is
+                one, belongs to one question only.
             permissions (tuple[tuple[str, str], ...]): The extra
                 permission "publish_question", for reviewers.
         """
@@ -301,6 +341,11 @@ class Question(models.Model):
                     | (~Q(status="published") & Q(published_at__isnull=True))
                 ),
                 name="questions_question_published_at_matches_status",
+            ),
+            models.UniqueConstraint(
+                fields=["external_id"],
+                condition=~Q(external_id=""),
+                name="questions_question_external_id_unique",
             ),
         ]
         permissions = (("publish_question", "Can publish questions"),)

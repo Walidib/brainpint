@@ -15,10 +15,14 @@ from django.db.models import Count, Q, QuerySet
 from django.forms.models import BaseInlineFormSet
 from django.http import HttpRequest
 
-from brainpint_platform.questions.models import Category, Option, Pack, Question, Tag
-
-# The two options of a true or false question, in display order.
-TRUE_FALSE_TEXTS = ("True", "False")
+from brainpint_platform.questions.models import (
+    TRUE_FALSE_TEXTS,
+    Category,
+    Option,
+    Pack,
+    Question,
+    Tag,
+)
 
 
 class OwnerFilter(admin.SimpleListFilter):
@@ -394,7 +398,10 @@ class QuestionAdmin(admin.ModelAdmin[Question]):
     fieldsets = (
         (None, {"fields": ("pack", "kind", "prompt", "true_false_answer")}),
         ("Sorting", {"fields": ("category", "tags", "source", "seconds")}),
-        ("Workflow", {"fields": ("status", "published_at", "created_by", "updated_at")}),
+        (
+            "Workflow",
+            {"fields": ("status", "published_at", "created_by", "updated_at", "external_id")},
+        ),
     )
     list_display = ("__str__", "pack", "category", "kind", "source", "status", "is_ready")
     list_filter = ("status", "kind", "source", "category", QuestionOwnerFilter, "tags")
@@ -431,7 +438,7 @@ class QuestionAdmin(admin.ModelAdmin[Question]):
             tuple[str, ...]: The workflow fields always; every field
                 when the question isn't a draft.
         """
-        workflow = ("status", "published_at", "created_by", "updated_at")
+        workflow = ("status", "published_at", "created_by", "updated_at", "external_id")
         if _is_editable(obj):
             return workflow
         return (
