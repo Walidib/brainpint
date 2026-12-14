@@ -2,7 +2,7 @@
 
 One short record per significant decision, especially anything that
 affects cost. Copy [template.md](template.md) to the next number
-(`0011-short-title.md`), fill it in, and keep it to a page.
+(`0012-short-title.md`), fill it in, and keep it to a page.
 
 A record is never edited to change its decision: write a new one and
 mark the old one "Superseded by NNNN".
@@ -19,3 +19,4 @@ mark the old one "Superseded by NNNN".
 | [0008](0008-quiz-builder-htmx-partials.md) | The quiz builder: rounds of picked questions, server-rendered HTMX partials | Accepted |
 | [0009](0009-curated-packs-from-an-opentdb-snapshot.md) | Curated packs from an Open Trivia Database snapshot in the repo | Accepted |
 | [0010](0010-hosts-publish-their-own-questions.md) | Hosts publish their own questions | Accepted |
+| [0011](0011-three-seconds-to-change-an-answer.md) | Three seconds to change an answer before a question closes early | Accepted |
