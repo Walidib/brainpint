@@ -1,0 +1,13 @@
+{# The pack's title and description. With JavaScript, saving swaps just #}
+{# this section; without it, the form posts and the page reloads. #}
+<section id="pack-settings" aria-labelledby="pack-heading">
+  <h1 id="pack-heading">{{ pack.title }}</h1>
+  <form method="post" action="{% url 'questions:pack_settings' pk=pack.pk %}"
+        hx-post="{% url 'questions:pack_settings' pk=pack.pk %}"
+        hx-target="#pack-settings" hx-swap="outerHTML" novalidate>
+    {% csrf_token %}
+    {{ pack_form }}
+    <button type="submit">Save pack details</button>
+    <p role="status">{% if saved %}Saved.{% endif %}</p>
+  </form>
+</section>

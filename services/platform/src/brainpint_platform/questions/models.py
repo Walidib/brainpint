@@ -11,6 +11,7 @@ from typing import ClassVar
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Q
 from django.db.models.functions import Lower
@@ -289,6 +290,7 @@ class Question(models.Model):
     seconds = models.PositiveSmallIntegerField(
         null=True,
         blank=True,
+        validators=[MinValueValidator(10), MaxValueValidator(120)],
         help_text="10 to 120. Leave empty to use the game's time per question.",
     )
     created_by = models.ForeignKey(

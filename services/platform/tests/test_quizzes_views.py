@@ -401,6 +401,23 @@ def test_invalid_settings_are_explained_and_not_saved(host_client: Client, quiz:
     assert quiz.seconds_per_question == 30
 
 
+def test_refused_settings_keep_the_saved_title_in_the_heading(
+    host_client: Client, quiz: Quiz
+) -> None:
+    """A valid new title is not shown when the save as a whole fails.
+
+    Args:
+        host_client (Client): The Red Lion's host.
+        quiz (Quiz): Its quiz, "Friday quiz".
+    """
+    response = host_client.post(
+        url(quiz, "settings/"), {"title": "Renamed", "seconds_per_question": "200"}, headers=HTMX
+    )
+
+    assertContains(response, '<h1 id="settings-heading">Friday quiz</h1>')
+    assertContains(response, 'value="Renamed"')
+
+
 @pytest.mark.parametrize(
     ("path", "data"),
     [

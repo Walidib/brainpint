@@ -2,7 +2,7 @@
 
 One short record per significant decision, especially anything that
 affects cost. Copy [template.md](template.md) to the next number
-(`0010-short-title.md`), fill it in, and keep it to a page.
+(`0011-short-title.md`), fill it in, and keep it to a page.
 
 A record is never edited to change its decision: write a new one and
 mark the old one "Superseded by NNNN".
@@ -18,3 +18,4 @@ mark the old one "Superseded by NNNN".
 | [0007](0007-question-workflow-per-question.md) | The question bank: a workflow per question, curated packs without an owner | Accepted |
 | [0008](0008-quiz-builder-htmx-partials.md) | The quiz builder: rounds of picked questions, server-rendered HTMX partials | Accepted |
 | [0009](0009-curated-packs-from-an-opentdb-snapshot.md) | Curated packs from an Open Trivia Database snapshot in the repo | Accepted |
+| [0010](0010-hosts-publish-their-own-questions.md) | Hosts publish their own questions | Accepted |

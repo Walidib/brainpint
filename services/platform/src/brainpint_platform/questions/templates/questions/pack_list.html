@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+
+{% block title %}Your questions{% endblock %}
+
+{% block content %}
+  <h1>Your questions</h1>
+  <p>
+    Packs of questions your organisation writes. Only your hosts can see
+    and use them. Curated packs are added to every quiz builder for you.
+  </p>
+  {% if packs %}
+    <ul class="cards">
+      {% for pack in packs %}
+        <li>
+          <a href="{% url 'questions:pack' pk=pack.pk %}">{{ pack.title }}</a>
+          <p>
+            {{ pack.published_total }} published,
+            {{ pack.draft_total }} not published yet
+          </p>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p>You haven't made a pack yet.</p>
+  {% endif %}
+
+  <h2>New pack</h2>
+  <form method="post" action="{% url 'questions:pack_create' %}" novalidate>
+    {% csrf_token %}
+    {{ form }}
+    <button type="submit">Create pack</button>
+  </form>
+{% endblock %}

@@ -7,5 +7,6 @@
   <p>Signed in as {{ user.email }}.</p>
   {% if user.organisation %}
     <p><a href="{% url 'quizzes:list' %}">Your quizzes</a></p>
+    <p><a href="{% url 'questions:packs' %}">Your questions</a></p>
   {% endif %}
 {% endblock %}

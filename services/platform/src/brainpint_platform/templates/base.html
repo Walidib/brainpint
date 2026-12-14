@@ -15,10 +15,11 @@
     header, header nav { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
     header nav button { margin-top: 0; }
     label { display: block; font-weight: 600; margin-top: 1rem; }
-    input, select { box-sizing: border-box; width: 100%; padding: 0.6rem; font: inherit; }
+    input, select, textarea { box-sizing: border-box; width: 100%; padding: 0.6rem; font: inherit; }
     button { margin-top: 1.5rem; padding: 0.6rem 1.2rem; font: inherit; min-height: 44px; }
     .helptext, .helptext ul { font-size: 0.9rem; }
     .errorlist { color: #b00020; padding-left: 1.2rem; }
+    .problems { border-left: 4px solid #b00020; padding: 0.25rem 1rem; margin: 1rem 0; }
     .cards { list-style: none; padding: 0; }
     .cards li { border: 1px solid #8884; border-radius: 0.5rem; padding: 0.5rem 1rem; margin-bottom: 0.75rem; }
     .cards p { margin: 0.25rem 0 0; }
@@ -34,6 +35,15 @@
     .picker { margin-top: 1rem; }
     .picker summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; }
     footer { margin-top: 3rem; font-size: 0.9rem; }
+    fieldset { margin-top: 1rem; border: 1px solid #8884; border-radius: 0.5rem; }
+    legend { font-weight: 600; }
+    input[type="radio"] { width: auto; margin-right: 0.5rem; }
+    label.choice { display: flex; align-items: center; font-weight: normal; margin-top: 0.5rem; min-height: 44px; }
+    .answer-row { border-top: 1px solid #8882; padding-bottom: 0.5rem; }
+    /* Show only the answers for the chosen type. Browsers without :has()
+       show both, and the server uses the ones that match the type. */
+    form:has(input[name="kind"][value="true_false"]:checked) .answers-mc,
+    form:has(input[name="kind"][value="multiple_choice"]:checked) .answers-tf { display: none; }
     :focus-visible { outline: 3px solid #1a73e8; outline-offset: 2px; }
   </style>
 </head>

@@ -7,7 +7,7 @@ forbidden, so its existence isn't given away.
 
 from typing import Any
 
-from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Count, QuerySet
 from django.http import HttpRequest, HttpResponse
@@ -15,7 +15,9 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.template.defaultfilters import pluralize
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
-from brainpint_platform.accounts.models import Organisation, User
+from brainpint_platform.accounts.access import host_organisation
+from brainpint_platform.accounts.models import Organisation
+from brainpint_platform.htmx import is_htmx
 from brainpint_platform.quizzes.forms import QuizForm, RoundForm
 from brainpint_platform.quizzes.models import MAX_QUESTIONS_PER_ROUND, MAX_ROUNDS, Quiz, Round
 from brainpint_platform.quizzes.picking import (
@@ -26,26 +28,6 @@ from brainpint_platform.quizzes.picking import (
     remove_question,
     room_in,
 )
-
-
-def host_organisation(request: HttpRequest) -> Organisation:
-    """Find the organisation whose quizzes the signed-in user may build.
-
-    Args:
-        request (HttpRequest): A request from a signed-in user; the
-            login middleware turns everyone else away first.
-
-    Returns:
-        Organisation: The user's organisation.
-
-    Raises:
-        PermissionDenied: If the user belongs to no organisation, as
-            staff accounts may not.
-    """
-    organisation = request.user.organisation if isinstance(request.user, User) else None
-    if organisation is None:
-        raise PermissionDenied("Quizzes belong to an organisation, and you aren't in one.")
-    return organisation
 
 
 def quizzes_for(organisation: Organisation) -> QuerySet[Quiz]:
@@ -121,20 +103,6 @@ def quiz_builder(request: HttpRequest, pk: int) -> HttpResponse:
     """
     quiz = get_quiz(request, pk)
     return render(request, "quizzes/quiz_builder.html", builder_context(quiz))
-
-
-def is_htmx(request: HttpRequest) -> bool:
-    """Say whether HTMX made the request, rather than a plain form post.
-
-    HTMX adds the header "HX-Request: true" to every request it makes.
-
-    Args:
-        request (HttpRequest): The request.
-
-    Returns:
-        bool: True for an HTMX request.
-    """
-    return request.headers.get("HX-Request") == "true"
 
 
 def get_quiz(request: HttpRequest, pk: int) -> Quiz:
@@ -338,6 +306,8 @@ def quiz_settings(request: HttpRequest, pk: int) -> HttpResponse:
         form.save()
     if not is_htmx(request):
         return redirect("quizzes:builder", pk=quiz.pk)
+    # After a refused save, the heading keeps the saved title.
+    quiz.refresh_from_db()
     return render(
         request, "quizzes/_settings.html", {"quiz": quiz, "settings_form": form, "saved": saved}
     )

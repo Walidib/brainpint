@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+
+{% block title %}{{ pack.title }}{% endblock %}
+
+{% block content %}
+  <p><a href="{% url 'questions:packs' %}">Your questions</a></p>
+  {% include "questions/_pack_settings.html" %}
+
+  <h2>Questions</h2>
+  <p><a href="{% url 'questions:question_create' pk=pack.pk %}">Write a question</a></p>
+  {% if questions %}
+    <ul class="cards">
+      {% for question in questions %}
+        <li>
+          <a href="{% url 'questions:question' pk=question.pk %}">{{ question.prompt }}</a>
+          <p>{{ question.get_status_display }} · {{ question.get_kind_display }} · {{ question.category }}</p>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p>This pack has no questions yet.</p>
+  {% endif %}
+{% endblock %}

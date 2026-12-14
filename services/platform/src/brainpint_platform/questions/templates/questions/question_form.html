@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+
+{% block title %}{% if form.instance.pk %}Edit question{% else %}Write a question{% endif %}{% endblock %}
+
+{% block content %}
+  <p><a href="{% url 'questions:pack' pk=pack.pk %}">{{ pack.title }}</a></p>
+  <h1>{% if form.instance.pk %}Edit question{% else %}Write a question{% endif %}</h1>
+  {% if form.instance.pk %}<p>{{ form.instance.get_status_display }}</p>{% endif %}
+
+  {% if refused %}
+    <div role="alert" class="problems">
+      <p>Not saved. A published question has to stay complete:</p>
+      <ul>{% for problem in refused %}<li>{{ problem }}</li>{% endfor %}</ul>
+    </div>
+  {% elif to_publish %}
+    <div class="problems">
+      <p>Saved as a draft. Before you can publish it:</p>
+      <ul>{% for problem in to_publish %}<li>{{ problem }}</li>{% endfor %}</ul>
+    </div>
+  {% endif %}
+
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    {{ form.prompt.as_field_group }}
+
+    <fieldset>
+      <legend>Type</legend>
+      {{ form.kind.errors }}
+      {% for radio in form.kind %}
+        <label class="choice" for="{{ radio.id_for_label }}">{{ radio.tag }} {{ radio.choice_label }}</label>
+      {% endfor %}
+    </fieldset>
+
+    {# Both sets of answers are in the page; CSS shows the one for the #}
+    {# chosen type (see base.html). #}
+    <fieldset class="answers-mc">
+      <legend>Answers</legend>
+      <p class="helptext">Fill in 2 to 4 answers and choose the right one.</p>
+      {{ form.correct.errors }}
+      {% for answer, radio in form.answer_rows %}
+        <div class="answer-row">
+          {{ answer.as_field_group }}
+          <label class="choice" for="{{ radio.id_for_label }}">{{ radio.tag }} {{ radio.choice_label }}</label>
+        </div>
+      {% endfor %}
+    </fieldset>
+
+    <fieldset class="answers-tf">
+      <legend>{{ form.true_false_answer.label }}</legend>
+      {{ form.true_false_answer.errors }}
+      {% for radio in form.true_false_answer %}
+        <label class="choice" for="{{ radio.id_for_label }}">{{ radio.tag }} {{ radio.choice_label }}</label>
+      {% endfor %}
+    </fieldset>
+
+    {{ form.category.as_field_group }}
+    {{ form.seconds.as_field_group }}
+
+    <div class="actions">
+      {% if form.instance.status == "published" %}
+        <button type="submit" name="action" value="save">Save changes</button>
+      {% else %}
+        <button type="submit" name="action" value="save">Save draft</button>
+        <button type="submit" name="action" value="publish">Save and publish</button>
+      {% endif %}
+    </div>
+  </form>
+  {% if form.instance.pk %}
+    <p><a href="{% url 'questions:question_delete' pk=form.instance.pk %}">Delete this question</a></p>
+  {% endif %}
+{% endblock %}
