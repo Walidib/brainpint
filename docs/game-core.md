@@ -61,7 +61,7 @@ Django freezes the host's quiz into a snapshot when the host starts a game, and 
 | Field | Type | Notes |
 |---|---|---|
 | `player_id` | `str` | Opaque ID chosen by the game API, carried in the signed player token |
-| `nickname` | `str` | 1 to 20 characters after trimming, unique in the game ignoring case, no control or hidden characters (a zero-width space would look blank; a right-to-left override would scramble the leaderboard) |
+| `nickname` | `str` | 1 to 20 characters after trimming, unique in the game ignoring case, at least one character that can be seen, no control or hidden characters (a right-to-left override would scramble the leaderboard) |
 | `time_allowance` | `0 \| 50 \| 100 \| 200` | Extra time as a percentage of each question's time. Private: never shown to other players or on the big screen |
 | `member_id` | `str \| None` | The player's account, when they have one (after the MVP, for leagues). `None` for nickname-only players |
 
@@ -147,7 +147,7 @@ A refused input leaves the state unchanged and gives one reason, which the game 
 | `game_over` | The game is finished or cancelled |
 | `game_full` | `max_players` reached |
 | `nickname_taken` | Another player has that nickname, ignoring case |
-| `nickname_invalid` | Empty, too long, or with control or hidden characters |
+| `nickname_invalid` | Empty or blank, too long, or with control or hidden characters |
 | `already_joined` | The `player_id` is already in the game |
 | `unknown_player` | The `player_id` hasn't joined |
 | `no_players` | `StartGame` with nobody in the lobby |
@@ -206,7 +206,7 @@ The core doesn't know about leagues. A league game is an ordinary game with a `l
 
 ## Rules that must always hold
 
-These become the Hypothesis property tests in BP-022:
+Each rule has a Hypothesis property test with the same number, in `packages/game_core/tests/test_properties.py`:
 
 1. A player's score never goes down.
 2. An answer received after its player's deadline, or after the question closed, never scores.

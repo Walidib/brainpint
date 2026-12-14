@@ -38,9 +38,12 @@ def test_joining_adds_a_player_and_says_so(game: Driver) -> None:
         "x" * 21,
         "Sam\nBob",
         "Sam\x00",
-        "​",  # A zero-width space alone would look blank.
-        "‍",  # So would a joiner alone.
-        "‮maS",  # Right-to-left override: shows reversed.
+        "\u200b",  # A zero-width space alone would look blank.
+        "\u200d",  # So would a joiner alone.
+        "\u200d \u200d",  # Or joiners around a space.
+        "\u0308",  # Or an accent with no letter under it.
+        "\u3164",  # A Hangul filler counts as a letter, but is blank.
+        "\u202emaS",  # Right-to-left override: shows reversed.
     ],
 )
 def test_a_bad_nickname_is_refused(game: Driver, nickname: str) -> None:
@@ -53,7 +56,7 @@ def test_a_bad_nickname_is_refused(game: Driver, nickname: str) -> None:
     assert game.join("p1", nickname=nickname) is Refusal.NICKNAME_INVALID
 
 
-@pytest.mark.parametrize("nickname", ["x" * 20, "Zoë", "محمد", "👩‍🚀"])
+@pytest.mark.parametrize("nickname", ["x" * 20, "Zoë", "محمد", "👩\u200d🚀"])
 def test_a_nickname_can_use_any_script_or_emoji(game: Driver, nickname: str) -> None:
     """Twenty characters is allowed, and so is a joined-up emoji.
 
@@ -66,7 +69,7 @@ def test_a_nickname_can_use_any_script_or_emoji(game: Driver, nickname: str) -> 
 
 @pytest.mark.parametrize(
     ("first", "second"),
-    [("Sam", "sAM"), ("Straße", "STRASSE"), ("Zoë", "Zoë"), ("Sam", "Sa‍m")],
+    [("Sam", "sAM"), ("Straße", "STRASSE"), ("Zoë", "Zoe\u0308"), ("Sam", "Sa\u200dm")],
 )
 def test_nicknames_that_look_alike_are_the_same(game: Driver, first: str, second: str) -> None:
     """Case, accents typed another way and joiners make no difference.
