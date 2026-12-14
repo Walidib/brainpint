@@ -9,8 +9,8 @@ from datetime import datetime, timedelta
 from game_core.snapshot import Pacing
 from game_core.state import GameState, Phase, Player, TimeAllowance
 
-# How long a question stays open once everyone has answered, so that
-# the last player can still correct a mistaken tap (ADR 0011).
+# How long a question stays open after the latest answer, so that the
+# last player can still correct a mistaken tap (ADR 0011).
 CHANGE_OF_MIND = timedelta(seconds=3)
 
 
@@ -57,8 +57,9 @@ def answer_deadline(state: GameState, player: Player) -> datetime | None:
 
     Returns:
         datetime | None: Their own deadline with their extra time, or
-            the question's closing time if everyone has answered and
-            that is sooner; None if nothing is timed.
+            the question's closing time if that is sooner, which it
+            can only be once they have answered; None if nothing is
+            timed.
     """
     own, closes = _deadline(state, player.time_allowance), next_deadline(state)
     return min(own, closes) if own and closes else None
@@ -92,22 +93,27 @@ def next_deadline(state: GameState) -> datetime | None:
 def _question_closes(state: GameState) -> datetime | None:
     """Work out when the open question closes.
 
+    It waits for each player who hasn't answered until their own time
+    runs out, and for 3 seconds after the latest answer. It doesn't
+    wait for the rest of an answered player's time.
+
     Args:
         state (GameState): The game, with a question open.
 
     Returns:
-        datetime | None: The last player's deadline; or, once everyone
-            has answered, 3 seconds after the latest answer if that is
-            sooner; None if the host closes it.
+        datetime | None: The closing time, never later than the last
+            player's deadline; None if the host closes it.
     """
-    deadlines = [
-        deadline
+    deadlines = {
+        player.player_id: deadline
         for player in state.players
         if (deadline := _deadline(state, player.time_allowance)) is not None
-    ]
+    }
     if not deadlines:
         return None
-    last = max(deadlines)
-    if len(state.answers) < len(state.players):
-        return last
-    return min(last, max(answer.at for answer in state.answers) + CHANGE_OF_MIND)
+    answered = {answer.player_id for answer in state.answers}
+    waits = [deadline for player_id, deadline in deadlines.items() if player_id not in answered]
+    if state.answers:
+        latest = max(answer.at for answer in state.answers)
+        waits.append(min(latest + CHANGE_OF_MIND, max(deadlines.values())))
+    return max(waits)

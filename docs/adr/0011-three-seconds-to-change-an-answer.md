@@ -21,15 +21,22 @@ mean the last player to answer can never correct a mistake.
 3. **Always wait for the deadline.** The full time to change an
    answer, but every question takes its full length.
 
+There is a second question: what if somebody never answers? Waiting for
+the last deadline can mean waiting for nobody. With a 20 second
+question, a player with 200% extra time who has already answered, and
+another who has left, the room would sit through 40 spare seconds.
+
 ## Decision
 
-Option 1. Once every player has answered, `next_deadline()` is 3
-seconds after the latest answer, or the last player's deadline if that
-is sooner. Changing an answer starts the 3 seconds again; sending the
-same answer again doesn't. Someone joining in that time is waited for.
-No answer is accepted after the closing time, even if the runner's tick
-is late. The 3 seconds are a constant in the core (`CHANGE_OF_MIND`),
-not a setting.
+Option 1, waiting only for players who still need time. A question waits
+for each player who hasn't answered until their own deadline, and for 3
+seconds after the latest answer, but never past the last player's
+deadline. `next_deadline()` gives the result. Changing an answer starts
+the 3 seconds again; sending the same answer again doesn't. Someone
+joining in that time is waited for, up to their own deadline. No answer
+is accepted after the closing time, even if the runner's tick is late.
+The 3 seconds are a constant in the core (`CHANGE_OF_MIND`), not a
+setting.
 
 In host pacing nothing is timed, so the question stays open until the
 host closes it, even when everyone has answered.
@@ -41,9 +48,11 @@ host closes it, even when everyone has answered.
   back.
 - A player who keeps switching answers can hold a question open, but
   never past the last deadline.
-- The early close needs everyone to answer. If one player doesn't, the
-  question waits for the last deadline, even when the only time left
-  belongs to a player with extra time who has already answered.
+- A player who hasn't answered always has their full time, including
+  extra time. Once they have answered, they can change it only until
+  the question closes, which may be before their own deadline.
+- A player who has left still holds the question open until their
+  deadline, as the core can't tell that they have gone.
 - **Cost:** none.
 - **Revisit when:** playtests show 3 seconds feels slow or too short,
-  or that last kind of wait is noticeable.
+  or disconnected players can be detected.

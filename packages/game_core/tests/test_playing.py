@@ -225,6 +225,46 @@ def test_the_three_seconds_never_go_past_the_deadline(playing: Driver) -> None:
     assert playing.due() == 25
 
 
+def test_nobody_waits_for_time_that_is_not_needed(snapshot: GameSnapshot) -> None:
+    """Extra time left over after answering doesn't hold the game up.
+
+    Args:
+        snapshot (GameSnapshot): A playable game.
+    """
+    game = Driver(snapshot)
+    game.join("away")
+    game.join("p2", extra=200)
+    game.start(0)
+    game.tick(5)
+    assert game.due() == 65
+
+    game.answer("p2", "b", 10)
+
+    # Only "away" is still being waited for, until second 25.
+    assert game.due() == 25
+    assert game.answer("p2", "a", 24) is None
+    assert game.due() == 27
+
+
+def test_extra_time_is_kept_until_its_player_answers(snapshot: GameSnapshot) -> None:
+    """After that, a missing player's lapsed time counts for nothing.
+
+    Args:
+        snapshot (GameSnapshot): A playable game.
+    """
+    game = Driver(snapshot)
+    game.join("away")
+    game.join("p2", extra=200)
+    game.start(0)
+    game.tick(5)
+    game.tick(40)
+    assert game.state.phase is Phase.QUESTION_OPEN
+
+    game.answer("p2", "a", 41)
+
+    assert game.due() == 44
+
+
 def test_someone_joining_is_waited_for(playing: Driver) -> None:
     """They can answer the open question in the time that is left.
 

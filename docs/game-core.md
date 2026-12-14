@@ -85,7 +85,7 @@ stateDiagram-v2
     [*] --> lobby: game.created
     lobby --> round_intro: StartGame
     round_intro --> question_open: intro time ends, or host advances
-    question_open --> question_closed: 3s after everyone answered, last deadline passed, or host closes
+    question_open --> question_closed: everyone answered (plus 3s) or ran out of time, or host closes
     question_closed --> question_open: next question in the round
     question_closed --> round_intro: next round
     question_closed --> finished: last question of the last round
@@ -106,7 +106,7 @@ The host picks how the game moves on. The rules are the same; only what ends eac
 | Phase ends when... | `timed` (MVP) | `host` (live host) | `mixed` |
 |---|---|---|---|
 | `round_intro` | `round_intro_seconds` pass | the host advances | the host advances |
-| `question_open` | 3 seconds pass with everyone having answered, or the last player's deadline passes | the host closes it | as `timed` |
+| `question_open` | everyone has answered or run out of time, and 3 seconds have passed since the latest answer | the host closes it | as `timed` |
 | `question_closed` | `reveal_seconds` pass | the host advances | the host advances |
 
 In `host` pacing nothing happens on its own: `next_deadline` returns `None` and no answer deadlines apply, so time allowances don't matter. `mixed` keeps the questions timed but lets the host talk between them, which suits a quizmaster at a pub.
@@ -119,9 +119,9 @@ In `timed` and `mixed` games each player has their own deadline for the open que
 deadline(player) = opened_at + seconds × (1 + time_allowance / 100)
 ```
 
-where `seconds` is the question's own `seconds` or the game's `seconds_per_question`. A player's answer counts only if it arrives by their deadline. An answer exactly on the deadline counts. The question closes 3 seconds after the latest answer once every player has answered, or when the latest deadline among the players has passed, whichever comes first.
+where `seconds` is the question's own `seconds` or the game's `seconds_per_question`. A player's answer counts only if it arrives by their deadline. An answer exactly on the deadline counts. The question waits for each player who hasn't answered until their own deadline, and for 3 seconds after the latest answer; it closes when neither is left to wait for, and never later than the last player's deadline. It doesn't wait for the rest of a player's time once they have answered.
 
-Those 3 seconds let the last player to answer correct a mistaken tap ([ADR 0011](adr/0011-three-seconds-to-change-an-answer.md)). Changing an answer starts them again; sending the same answer again doesn't, and changes nothing. During them nobody's deadline is later than the closing time. If someone joins before the question closes, it waits for them too, up to the last deadline.
+Those 3 seconds let the last player to answer correct a mistaken tap ([ADR 0011](adr/0011-three-seconds-to-change-an-answer.md)). Changing an answer starts them again; sending the same answer again doesn't, and changes nothing. Someone who has answered can change their answer until their own deadline or the closing time, whichever is sooner; someone who hasn't always has their full time. If someone joins before the question closes, it waits for them too, up to their deadline.
 
 Speed doesn't score, so extra time is fair: it changes how long a player can think, not what they can earn. While the base time has run out but someone with extra time is still answering, the big screen shows "Waiting for 1 more player" without naming them.
 
@@ -216,7 +216,7 @@ These become the Hypothesis property tests in BP-022:
 6. A finished or cancelled game refuses every input except `Tick`, which changes nothing.
 7. `version` goes up by exactly one whenever the state changes, and never otherwise (a refusal, or a `Tick` that changes nothing).
 8. A `Tick` before `next_deadline` changes nothing.
-9. Extra time never shortens anyone's time: until everyone has answered, every player's deadline is at least the base deadline.
+9. Extra time never shortens anyone's time: until everyone has answered, every player can answer until at least the base deadline, and a player who hasn't answered always has their full time.
 10. Neither view reveals the correct answer while a question is open.
 11. The same inputs from the same snapshot always produce the same states and events.
 
