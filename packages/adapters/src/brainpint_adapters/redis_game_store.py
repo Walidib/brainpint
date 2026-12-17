@@ -8,6 +8,8 @@ letting anything else in between, which makes "check, then write" one
 step even with many servers.
 """
 
+import asyncio
+import random
 from typing import cast
 
 from redis.asyncio import Redis
@@ -16,6 +18,9 @@ from brainpint_adapters import KEEP_FOR
 from brainpint_adapters.codec import decode_state, encode_state
 from game_core.ports import CodeTakenError, StaleGameError
 from game_core.state import GameState
+
+# The longest wait after a save that somebody else beat.
+LONGEST_PAUSE_SECONDS = 0.02
 
 # KEYS: the game, its code. ARGV: version, JSON, game ID, seconds.
 _CREATE = """
@@ -127,6 +132,10 @@ class RedisGameStore:
     async def save(self, state: GameState, *, replacing: int) -> None:
         """Save a game, unless someone else has saved it first.
 
+        If someone has, it waits for a random moment before saying so,
+        as the caller is about to try again. Without that, two servers
+        can fall into step, and the same one loses every time.
+
         Args:
             state (GameState): The game to save.
             replacing (int): The version that was loaded.
@@ -140,4 +149,5 @@ class RedisGameStore:
             args=[state.version, encode_state(state), replacing, self._seconds],
         )
         if not saved:
+            await asyncio.sleep(random.uniform(0, LONGEST_PAUSE_SECONDS))  # noqa: S311
             raise StaleGameError(snapshot.game_id)

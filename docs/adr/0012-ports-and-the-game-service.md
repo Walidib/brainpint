@@ -57,9 +57,9 @@ Kafka consumer group and a Lambda fed by SQS to share an interface.
   accept that for the MVP; saving events with the state (an outbox)
   would fix it.
 - When many answers arrive at once, some are applied more than once. It
-  waits for a random moment, up to 20 ms, before each new attempt.
-  Without that, two servers could fall into step and one lose every
-  time. It gives up after 50 attempts, which the load test (BP-042)
+  waits for a random moment, up to 20 ms, before each new attempt, or
+  two servers could fall into step and one lose every time. The Redis
+  store does the waiting, as the core has no clock. It gives up after 50 attempts, which the load test (BP-042)
   should check is plenty.
 - **Cost:** none. On DynamoDB a refused save still uses a write.
 - **Revisit when:** load tests show answers failing or retrying too

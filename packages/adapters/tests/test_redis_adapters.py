@@ -1,6 +1,7 @@
 """Tests for the Redis adapters, starting with the contracts."""
 
 from collections.abc import Sequence
+from dataclasses import replace
 from datetime import timedelta
 
 import pytest
@@ -11,11 +12,11 @@ from redis.asyncio import Redis
 from brainpint_adapters import KEEP_FOR
 from brainpint_adapters.codec import decode_event, encode_event
 from brainpint_adapters.redis_event_bus import EVENT_FIELD, RedisEventBus
-from brainpint_adapters.redis_game_store import RedisGameStore
+from brainpint_adapters.redis_game_store import LONGEST_PAUSE_SECONDS, RedisGameStore
 from game_core.events import GameEvent, GameFinished, PlayerJoined
 from game_core.inputs import JoinGame, StartGame
 from game_core.memory import FakeClock, FakeRunner, NoBroadcaster
-from game_core.ports import EventBus, GameStore
+from game_core.ports import EventBus, GameStore, StaleGameError
 from game_core.service import GameService
 from game_core.snapshot import GameSnapshot
 from game_core.state import GameState, Phase
@@ -168,3 +169,39 @@ async def test_a_whole_game_is_played_on_redis(
     assert [event.seq for event in events] == sorted(event.seq for event in events)
     assert events[0].type == "game.created"
     assert isinstance(events[-1], GameFinished)
+
+
+@pytest.mark.anyio
+async def test_losing_a_race_is_followed_by_a_random_pause(
+    redis: Redis, prefix: str, snapshot: GameSnapshot, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Every pause differs, so two servers can't stay in step.
+
+    Args:
+        redis (Redis): An open client.
+        prefix (str): The test's own key prefix.
+        snapshot (GameSnapshot): A playable game.
+        monkeypatch (pytest.MonkeyPatch): Notes pauses, and skips them.
+    """
+    pauses: list[float] = []
+
+    async def pause(seconds: float) -> None:
+        """Note a pause, without waiting.
+
+        Args:
+            seconds (float): How long it would have been.
+        """
+        pauses.append(seconds)
+
+    store = RedisGameStore(redis, prefix=prefix)
+    state = GameState(snapshot=snapshot)
+    await store.create(state)
+    monkeypatch.setattr("asyncio.sleep", pause)
+
+    for _ in range(10):
+        with pytest.raises(StaleGameError):
+            await store.save(replace(state, version=2), replacing=1)
+
+    pauses = [each for each in pauses if each]
+    assert len(set(pauses)) == 10
+    assert max(pauses) <= LONGEST_PAUSE_SECONDS

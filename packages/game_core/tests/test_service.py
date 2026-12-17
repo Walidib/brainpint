@@ -12,12 +12,7 @@ from game_core.inputs import JoinGame, StartGame, SubmitAnswer, Tick
 from game_core.memory import FakeClock, FakeRunner, MemoryEventBus, MemoryGameStore
 from game_core.ports import CodeTakenError, StaleGameError
 from game_core.rules import Accepted, Refusal, Rejected
-from game_core.service import (
-    LONGEST_PAUSE_SECONDS,
-    MAX_ATTEMPTS,
-    GameNotFoundError,
-    GameService,
-)
+from game_core.service import GameNotFoundError, GameService
 from game_core.snapshot import GameSnapshot
 from game_core.state import GameState, Phase
 
@@ -299,27 +294,11 @@ async def test_it_gives_up_if_a_save_never_works(
         """
         raise StaleGameError(state.snapshot.game_id)
 
-    pauses: list[float] = []
-
-    async def pause(seconds: float) -> None:
-        """Note a pause, without waiting.
-
-        Args:
-            seconds (float): How long it would have been.
-        """
-        if seconds:  # The store in memory gives way with sleep(0).
-            pauses.append(seconds)
-
     await table.service.create(snapshot, clock(0))
     monkeypatch.setattr(table.store, "save", refuse)
-    monkeypatch.setattr("game_core.service.asyncio.sleep", pause)
 
     with pytest.raises(StaleGameError):
         await table.service.apply("game-1", join("p1"))
-
-    # Each pause is different, so two servers can't stay in step.
-    assert len(set(pauses)) == len(pauses) == MAX_ATTEMPTS
-    assert max(pauses) <= LONGEST_PAUSE_SECONDS
 
 
 async def test_an_early_tick_sets_the_alarm_again(table: Table, snapshot: GameSnapshot) -> None:
