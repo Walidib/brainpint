@@ -2,7 +2,7 @@
 
 One short record per significant decision, especially anything that
 affects cost. Copy [template.md](template.md) to the next number
-(`0016-short-title.md`), fill it in, and keep it to a page.
+(`0017-short-title.md`), fill it in, and keep it to a page.
 
 A record is never edited to change its decision: write a new one and
 mark the old one "Superseded by NNNN".
@@ -24,3 +24,4 @@ mark the old one "Superseded by NNNN".
 | [0013](0013-games-in-redis-opened-by-django.md) | Games live in Redis, and Django opens them | Accepted |
 | [0014](0014-player-tokens-and-the-game-api.md) | Player tokens, and how phones talk to the game API | Accepted |
 | [0015](0015-game-alarms-in-redis.md) | Game timers are alarms in Redis, watched by a worker | Accepted |
+| [0016](0016-big-screen-polls-for-html.md) | The big screen polls for ready-made HTML | Accepted |

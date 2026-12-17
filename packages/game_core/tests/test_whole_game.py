@@ -94,6 +94,6 @@ def test_a_game_nobody_answers_still_finishes(game: Driver) -> None:
         game.tick(due)
         assert game.state is not waiting
 
-    # Two intros of 5 seconds, then 3 questions of 20 + 8.
+    # Two intros of 5 seconds, 3 questions of 20 + 8, 1 leaderboard.
     assert game.state.phase is Phase.FINISHED
-    assert game.events[-1].at == clock(2 * 5 + 3 * (20 + 8))
+    assert game.events[-1].at == clock(2 * 5 + 3 * (20 + 8) + 8)

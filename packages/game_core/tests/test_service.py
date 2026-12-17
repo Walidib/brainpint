@@ -340,8 +340,8 @@ async def test_a_timed_game_plays_itself(table: Table, snapshot: GameSnapshot) -
     assert (await table.game()).phase is Phase.FINISHED
     finished = table.bus.published[-1]
     assert isinstance(finished, GameFinished)
-    # Two intros of 5 seconds, then 3 questions of 20 + 8.
-    assert finished.at == clock(94)
+    # Two intros of 5 seconds, 3 questions of 20 + 8, 1 leaderboard.
+    assert finished.at == clock(102)
     assert [(each.player_id, each.score) for each in finished.standings] == [("p1", 1), ("p2", 0)]
     assert sum(isinstance(event, QuestionClosed) for event in table.bus.published) == 3
     assert table.runner.alarm("game-1") is None

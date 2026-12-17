@@ -65,6 +65,30 @@ def answer_deadline(state: GameState, player: Player) -> datetime | None:
     return min(own, closes) if own and closes else None
 
 
+def leaderboard_at(state: GameState) -> datetime | None:
+    """Say when the right answer gives way to the leaderboard.
+
+    That happens once a round, after its last question. It isn't a
+    phase of its own, as nothing about the game changes: the screens
+    simply show something else.
+
+    Args:
+        state (GameState): The game.
+
+    Returns:
+        datetime | None: The time; None unless a round's last question
+            has closed, or if it was the last round, as the final
+            results come next.
+    """
+    if state.phase is not Phase.QUESTION_CLOSED or state.phase_started_at is None:
+        return None
+    if state.question_index + 1 < len(state.current_round.questions):
+        return None
+    if state.round_index + 1 == len(state.snapshot.rounds):
+        return None
+    return state.phase_started_at + timedelta(seconds=state.snapshot.settings.reveal_seconds)
+
+
 def next_deadline(state: GameState) -> datetime | None:
     """Say when the game next moves on by itself.
 
@@ -82,12 +106,11 @@ def next_deadline(state: GameState) -> datetime | None:
         return _question_closes(state)
     if state.phase_started_at is None or settings.pacing is not Pacing.TIMED:
         return None
-    seconds = (
-        settings.round_intro_seconds
-        if state.phase is Phase.ROUND_INTRO
-        else settings.reveal_seconds
-    )
-    return state.phase_started_at + timedelta(seconds=seconds)
+    if state.phase is Phase.ROUND_INTRO:
+        return state.phase_started_at + timedelta(seconds=settings.round_intro_seconds)
+    if (leaderboard := leaderboard_at(state)) is not None:
+        return leaderboard + timedelta(seconds=settings.leaderboard_seconds)
+    return state.phase_started_at + timedelta(seconds=settings.reveal_seconds)
 
 
 def _question_closes(state: GameState) -> datetime | None:

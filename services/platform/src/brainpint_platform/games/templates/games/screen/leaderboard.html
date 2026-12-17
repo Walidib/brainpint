@@ -1,0 +1,19 @@
+<div class="board">
+  <div class="title">
+    <h1>Leaderboard</h1>
+    <p class="quiet">The next round is coming up!</p>
+  </div>
+  <div>
+    <ol class="rows">
+      {% for row in screen.top_rows %}
+        <li class="row">
+          <span class="rank">{{ row.rank }}</span>
+          <span class="name">{{ row.nickname }}</span>
+          <span class="score">{{ row.score }}</span>
+          <span class="note">pt{{ row.score|pluralize }}</span>
+        </li>
+      {% endfor %}
+    </ol>
+    {% if screen.more_rows %}<p class="note">and {{ screen.more_rows }} more</p>{% endif %}
+  </div>
+</div>

@@ -1,0 +1,21 @@
+{% include "games/screen/_prompt.html" %}
+<ul class="answers">
+  {% for option in screen.view.question.options %}
+    <li class="answer">
+      <span class="coaster {{ option.letter|lower }}">{{ option.letter }}</span>
+      <span class="text{% if option.text|length > 60 %} long{% endif %}">{{ option.text }}</span>
+    </li>
+  {% endfor %}
+</ul>
+<div class="bottom">
+  <p>{{ screen.view.answered_count }} of {{ screen.view.players|length }} answered</p>
+  {% if screen.seconds_left %}
+    <p class="timer{% if screen.seconds_left <= 5 %} urgent{% endif %}">
+      <svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="3.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="18" r="13.5"/><path d="M18 10.5V18L22.5 21"/></svg>
+      <strong>{{ screen.seconds_left }}</strong> sec
+    </p>
+  {% elif screen.waiting_for %}
+    {# Someone has extra time. The room isn't told who. #}
+    <p>Waiting for {{ screen.waiting_for }} more player{{ screen.waiting_for|pluralize }}</p>
+  {% endif %}
+</div>

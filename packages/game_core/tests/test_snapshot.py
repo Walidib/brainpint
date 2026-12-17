@@ -38,11 +38,12 @@ def test_a_snapshot_cannot_be_changed(snapshot: GameSnapshot) -> None:
 
 
 def test_the_mvp_settings_are_the_defaults() -> None:
-    """A game is timed, with a 5 second intro and 8 second reveal."""
+    """A game is timed: 5 seconds' intro, 8 for each result."""
     settings = GameSettings(seconds_per_question=30, max_players=10)
 
     assert settings.pacing is Pacing.TIMED
     assert (settings.round_intro_seconds, settings.reveal_seconds) == (5, 8)
+    assert settings.leaderboard_seconds == 8
 
 
 @pytest.mark.parametrize(
@@ -104,6 +105,7 @@ def test_a_round_needs_a_question(snapshot: GameSnapshot) -> None:
         {"max_players": 0},
         {"round_intro_seconds": 0},
         {"reveal_seconds": 0},
+        {"leaderboard_seconds": 0},
     ],
 )
 def test_settings_out_of_range_are_refused(

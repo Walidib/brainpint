@@ -158,8 +158,10 @@ class GameSettings:
             host's plan.
         pacing (Pacing): What moves the game on.
         round_intro_seconds (int): How long a round's title shows.
-        reveal_seconds (int): How long the right answer and the
-            leaderboard show.
+        reveal_seconds (int): How long the right answer shows.
+        leaderboard_seconds (int): How long the leaderboard then shows
+            at the end of a round. The last round goes straight to the
+            final results.
     """
 
     seconds_per_question: int
@@ -167,6 +169,7 @@ class GameSettings:
     pacing: Pacing = Pacing.TIMED
     round_intro_seconds: int = 5
     reveal_seconds: int = 8
+    leaderboard_seconds: int = 8
 
     def __post_init__(self) -> None:
         """Check every number is in range.
@@ -177,8 +180,14 @@ class GameSettings:
         """
         if not MIN_SECONDS <= self.seconds_per_question <= MAX_SECONDS:
             raise SnapshotError("A game needs 10 to 120 seconds per question.")
-        if min(self.max_players, self.round_intro_seconds, self.reveal_seconds) < 1:
-            raise SnapshotError("The player limit, intro and reveal must each be at least 1.")
+        others = (
+            self.max_players,
+            self.round_intro_seconds,
+            self.reveal_seconds,
+            self.leaderboard_seconds,
+        )
+        if min(others) < 1:
+            raise SnapshotError("The player limit and every other time must be at least 1.")
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

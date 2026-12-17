@@ -16,7 +16,14 @@ PASSWORD = "correct-horse-battery-9"
 
 # The only views a signed-out visitor may reach. Adding a public page
 # means adding it here too, on purpose.
-PUBLIC_VIEWS = {"healthz", "accounts:sign_up", "accounts:sign_in", "credits"}
+PUBLIC_VIEWS = {
+    "healthz",
+    "accounts:sign_up",
+    "accounts:sign_in",
+    "credits",
+    # Tells a signed-out big screen to load again, and nothing else.
+    "games:screen_now",
+}
 
 
 def sign_up_data(**overrides: str) -> dict[str, str]:

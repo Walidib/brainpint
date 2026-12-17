@@ -53,7 +53,8 @@ Django freezes the host's quiz into a snapshot when the host starts a game, and 
 | `pacing` | `"timed" \| "host" \| "mixed"` | `timed` | See [Pacing](#pacing) |
 | `seconds_per_question` | `int` | host's choice, 10 to 120 | |
 | `round_intro_seconds` | `int` | 5 | How long the round title shows |
-| `reveal_seconds` | `int` | 8 | How long the correct answer and leaderboard show |
+| `reveal_seconds` | `int` | 8 | How long the correct answer shows |
+| `leaderboard_seconds` | `int` | 8 | How long the leaderboard then shows at the end of a round; after the last round the final results come straight away |
 | `max_players` | `int` | from the host's plan (10 on the free tier) | The entitlement check (BP-031, BP-080) |
 
 ## Players
@@ -107,7 +108,7 @@ The host picks how the game moves on. The rules are the same; only what ends eac
 |---|---|---|---|
 | `round_intro` | `round_intro_seconds` pass | the host advances | the host advances |
 | `question_open` | everyone has answered or run out of time, and 3 seconds have passed since the latest answer | the host closes it | as `timed` |
-| `question_closed` | `reveal_seconds` pass | the host advances | the host advances |
+| `question_closed` | `reveal_seconds` pass, then `leaderboard_seconds` if a round has just ended and another follows | the host advances | the host advances |
 
 In `host` pacing nothing happens on its own: `next_deadline` returns `None` and no answer deadlines apply, so time allowances don't matter. `mixed` keeps the questions timed but lets the host talk between them, which suits a quizmaster at a pub.
 
@@ -185,7 +186,7 @@ No event carries a player's time allowance. Events carry nicknames and opaque ID
 
 Polling endpoints today and WebSockets later both send views built by the core from the state, so the rules about what each screen may see live in one place:
 
-- **`big_screen_view(state)`**: the phase, the round title and category, the question and options with their letters, the base countdown, how many players have answered, and after closing the correct answer, the counts and the leaderboard.
+- **`big_screen_view(state)`**: the phase, the round title and category, the question and options with their letters, the base countdown, how many players have answered, and after closing the correct answer, the counts and the leaderboard. At the end of a round, `leaderboard_at` says when to switch from the answer to the leaderboard ([ADR 0016](adr/0016-big-screen-polls-for-html.md)).
 - **`player_view(state, player_id)`**: the same question, the player's own deadline (including their extra time), the option they chose, and after closing whether they were right, the correct answer, their score and rank.
 
 Neither view includes `correct_option_id` while the question is open. Both include `version`, so a client can tell when something has changed, and announce it once, rather than on every poll.

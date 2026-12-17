@@ -1,0 +1,5 @@
+{% with length=screen.view.question.prompt|length %}
+<div class="card prompt">
+  <h1{% if length > 220 %} class="very-long"{% elif length > 110 %} class="long"{% endif %}>{{ screen.view.question.prompt }}</h1>
+</div>
+{% endwith %}

@@ -1,0 +1,137 @@
+/* brainpint's look: the colours, sizes, shadows and fonts from Figma
+   (BP-005), under the same names. Nothing here styles a page.
+
+   Sizes are in rem, so a page can scale everything at once: in Figma
+   1rem is 16px. Light is the default; data-theme="dark" on any element
+   gives the dark colours to everything inside it. */
+
+@font-face {
+  font-family: "Fredoka";
+  font-weight: 300 700;
+  font-display: swap;
+  src: url("../fonts/fredoka-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308,
+    U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113,
+    U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Fredoka";
+  font-weight: 300 700;
+  font-display: swap;
+  src: url("../fonts/fredoka-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304,
+    U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("../fonts/atkinson-hyperlegible-next-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308,
+    U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113,
+    U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("../fonts/atkinson-hyperlegible-next-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304,
+    U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+:root {
+  --font-display: "Fredoka", system-ui, sans-serif;
+  --font-text: "Atkinson Hyperlegible Next", system-ui, sans-serif;
+
+  --ink-950: #140f26;
+  --ink-900: #1b1530;
+  --ink-800: #2a2246;
+  --ink-700: #3a3060;
+  --ink-300: #b7b0d1;
+  --foam-100: #fff8eb;
+  --foam-200: #f6ebd3;
+  --foam-300: #e9d9b8;
+  --amber-300: #ffd166;
+  --amber-400: #ffb81c;
+  --amber-800: #92400e;
+  --green-100: #dcfce7;
+  --green-300: #86efac;
+  --green-600: #15803d;
+  --green-900: #14532d;
+  --red-100: #fee2e2;
+  --red-300: #fca5a5;
+  --red-600: #b91c1c;
+  --red-900: #7f1d1d;
+
+  --space-xs: 0.25rem;
+  --space-sm: 0.5rem;
+  --space-md: 0.75rem;
+  --space-lg: 1rem;
+  --space-xl: 1.5rem;
+  --space-2xl: 2rem;
+  --space-3xl: 3rem;
+  --space-4xl: 4rem;
+  --radius-sm: 0.5rem;
+  --radius-md: 1rem;
+  --radius-lg: 1.5rem;
+  --radius-full: 999px;
+  --stroke-sticker: 0.1875rem;
+  --target-min: 3rem;
+
+  /* The same in both themes. */
+  --bg-brand: var(--amber-400);
+  --text-on-brand: var(--ink-900);
+  --option-a: #ff7a66;
+  --option-b: #2dd4bf;
+  --option-c: #b9a2ff;
+  --option-d: #4cc3f5;
+  --text-on-option: var(--ink-900);
+}
+
+:root,
+[data-theme="light"] {
+  --bg-canvas: var(--foam-100);
+  --bg-surface: #fff;
+  --bg-raised: var(--foam-200);
+  --bg-correct: var(--green-100);
+  --bg-wrong: var(--red-100);
+  --text-primary: var(--ink-900);
+  --text-secondary: var(--ink-700);
+  --text-correct: var(--green-900);
+  --text-wrong: var(--red-900);
+  --text-link: var(--amber-800);
+  --border-strong: var(--ink-900);
+  --border-subtle: var(--foam-300);
+  --border-correct: var(--green-600);
+  --border-wrong: var(--red-600);
+  --focus-ring: var(--amber-800);
+  --shadow-color: var(--ink-900);
+}
+
+[data-theme="dark"] {
+  --bg-canvas: var(--ink-950);
+  --bg-surface: var(--ink-900);
+  --bg-raised: var(--ink-800);
+  --bg-correct: var(--green-900);
+  --bg-wrong: var(--red-900);
+  --text-primary: var(--foam-100);
+  --text-secondary: var(--ink-300);
+  --text-correct: var(--green-100);
+  --text-wrong: var(--red-100);
+  --text-link: var(--amber-300);
+  --border-strong: var(--ink-300);
+  --border-subtle: var(--ink-700);
+  --border-correct: var(--green-300);
+  --border-wrong: var(--red-300);
+  --focus-ring: var(--amber-300);
+  --shadow-color: #000;
+}
+
+/* Written out for each theme, so that each uses its own colour. */
+:root,
+[data-theme] {
+  --shadow-sticker-sm: 0 0.1875rem 0 var(--shadow-color);
+  --shadow-sticker: 0 0.3125rem 0 var(--shadow-color);
+  --shadow-sticker-lg: 0 0.5rem 0 var(--shadow-color);
+}

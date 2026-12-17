@@ -107,10 +107,10 @@ async def test_a_game_runs_from_start_to_finish_on_its_own(
         (closed, 8),  # Everyone has answered, so it closes 3 s later.
         (opened, 16),
         (closed, 36),  # Nobody answers, so it takes the full 20 s.
-        (intro, 44),
-        (opened, 49),
-        (closed, 69),
-        (Phase.FINISHED, 77),
+        (intro, 52),  # The leaderboard showed for 8 s more.
+        (opened, 57),
+        (closed, 77),
+        (Phase.FINISHED, 85),
     ]
     final = await load(redis, settings)
     assert [len(result.player_results) for result in final.results] == [2, 2, 2]

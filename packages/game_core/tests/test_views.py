@@ -1,10 +1,11 @@
 """Tests for what each screen may see."""
 
-from dataclasses import asdict
+from dataclasses import asdict, replace
 
 import pytest
 from game_driver import Driver, clock
 
+from game_core.snapshot import GameSnapshot
 from game_core.state import Phase
 from game_core.views import BigScreenView, PlayerView, big_screen_view, player_view
 
@@ -60,6 +61,7 @@ def test_the_lobby_shows_who_has_joined(game: Driver) -> None:
         answered_count=0,
         option_counts=(),
         leaderboard=(),
+        leaderboard_at=None,
     )
 
 
@@ -76,6 +78,7 @@ def test_a_round_intro_does_not_show_the_question(game: Driver) -> None:
 
     assert view.round is not None
     assert (view.round.number, view.round.count, view.round.title) == (1, 2, "Music")
+    assert (view.round.questions, view.round.seconds) == (2, 20)
     assert view.question is None
     assert view.closes_at is None
     assert my_view(game, "p1").question is None
@@ -174,3 +177,47 @@ def test_someone_who_has_not_joined_sees_nothing(playing: Driver) -> None:
         playing (Driver): A game with its first question open.
     """
     assert player_view(playing.state, "nobody") is None
+
+
+def test_a_round_whose_questions_differ_has_no_single_time(snapshot: GameSnapshot) -> None:
+    """Saying "20 seconds each" would be wrong.
+
+    Args:
+        snapshot (GameSnapshot): A playable game.
+    """
+    first, *others = snapshot.rounds
+    slower = replace(first.questions[0], seconds=60)
+    first = replace(first, questions=(slower, *first.questions[1:]))
+    game = Driver(replace(snapshot, rounds=(first, *others)))
+    game.join("p1")
+    game.start(0)
+
+    view = big_screen_view(game.state)
+
+    assert view.round is not None
+    assert view.round.seconds is None
+
+
+def test_the_leaderboard_follows_the_last_answer_of_a_round(playing: Driver) -> None:
+    """Not every answer, and not the game's last.
+
+    Args:
+        playing (Driver): Round 1 has two questions, round 2 has one.
+    """
+    playing.tick(45)
+    assert big_screen_view(playing.state).leaderboard_at is None
+    assert playing.due() == 53
+
+    playing.tick(53)
+    assert big_screen_view(playing.state).leaderboard_at is None
+    playing.tick(200)
+    assert playing.state.phase is Phase.QUESTION_CLOSED
+    assert big_screen_view(playing.state).leaderboard_at == clock(208)
+    assert playing.due() == 216
+
+    playing.tick(216)
+    playing.tick(221)
+    playing.tick(400)
+    assert playing.state.phase is Phase.QUESTION_CLOSED
+    assert big_screen_view(playing.state).leaderboard_at is None
+    assert playing.due() == 408

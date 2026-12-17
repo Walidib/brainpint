@@ -1,0 +1,20 @@
+{# What the big screen shows now. It asks for its own replacement once a #}
+{# second, and says what it already shows, so it is only sent a change. #}
+{# If an answer never comes or is an error, it stays up and asks again. #}
+{# A game that is over asks for nothing more. #}
+<main id="screen" class="screen"{% if not screen.view.phase.is_over %} hx-get="{% url 'games:screen_now' pk=game.pk %}?seen={{ screen.key }}" hx-trigger="every 1s" hx-swap="outerHTML" hx-request='{"timeout": 5000}'{% endif %}>
+  <div class="top">
+    {% include "brand/logo.html" %}
+    <p class="progress">
+      {% if screen.stage == "lobby" %}{{ game.title }}{% if game.venue %} at {{ game.venue }}{% endif %}
+      {% elif screen.stage == "intro" %}Round {{ screen.view.round.number }} of {{ screen.view.round.count }}
+      {% elif screen.stage == "leaderboard" %}After round {{ screen.view.round.number }} of {{ screen.view.round.count }}
+      {% elif screen.view.question %}Round {{ screen.view.round.number }} · {{ screen.view.round.title }} · Question {{ screen.view.question.number }} of {{ screen.view.question.count }}
+      {% elif screen.stage == "final" %}Final results{% endif %}
+    </p>
+    {% if not screen.view.phase.is_over %}
+      <p class="join-hint">Join on your phone · code <strong>{{ game.code }}</strong></p>
+    {% endif %}
+  </div>
+  {% include screen.template %}
+</main>

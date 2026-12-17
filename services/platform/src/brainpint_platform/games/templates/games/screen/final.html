@@ -1,0 +1,13 @@
+<div class="final">
+  <h1>{{ screen.headline }}</h1>
+  <ol class="podium">
+    {% for step in screen.podium %}
+      <li class="step place-{{ forloop.counter }}">
+        <p class="names{% if step.names|length > 14 %} long{% endif %}">{{ step.names }}</p>
+        <p class="points">{{ step.score }} pt{{ step.score|pluralize }}</p>
+        <p class="block">{{ step.rank }}</p>
+      </li>
+    {% endfor %}
+  </ol>
+  {% include "games/screen/_actions.html" %}
+</div>

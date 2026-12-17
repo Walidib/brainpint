@@ -1,4 +1,4 @@
-"""Pages for starting a game and showing its lobby.
+"""Pages for starting a game and showing it on the big screen.
 
 As with quizzes, another organisation's game is reported as not found.
 """
@@ -7,6 +7,7 @@ import logging
 import uuid
 
 import segno
+from django.contrib.auth.decorators import login_not_required
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -18,12 +19,12 @@ from brainpint_platform.games import live
 from brainpint_platform.games.forms import StartGameForm
 from brainpint_platform.games.models import Game
 from brainpint_platform.games.opening import QuizNotReadyError, open_game, problems
+from brainpint_platform.games.screen import Screen, Stage, show
 from brainpint_platform.quizzes.views import get_quiz
 from game_core.inputs import StartGame
 from game_core.ports import StaleGameError
 from game_core.rules import Refusal, Rejected
 from game_core.service import GameNotFoundError
-from game_core.state import Phase
 
 logger = logging.getLogger(__name__)
 
@@ -68,7 +69,7 @@ def start(request: HttpRequest, quiz_pk: int) -> HttpResponse:
         venue = form.cleaned_data.get("venue")
         try:
             game = open_game(quiz, host=request.user, venue=venue)  # type: ignore[arg-type]
-            return redirect("games:lobby", pk=game.pk)
+            return redirect("games:screen", pk=game.pk)
         except QuizNotReadyError as error:
             found = error.problems
         except RedisError:
@@ -95,8 +96,29 @@ def get_game(request: HttpRequest, pk: uuid.UUID) -> Game:
     )
 
 
-def _show_lobby(request: HttpRequest, game: Game, message: str = "") -> HttpResponse:
-    """Show a game's lobby as it is now.
+def _context(request: HttpRequest, game: Game, shown: Screen) -> dict[str, object]:
+    """Gather what the big screen's templates need.
+
+    Args:
+        request (HttpRequest): The request.
+        game (Game): The game's record.
+        shown (Screen): What to show.
+
+    Returns:
+        dict[str, object]: The template context.
+    """
+    context: dict[str, object] = {"game": game, "screen": shown}
+    if shown.stage is Stage.LOBBY:
+        join_url = request.build_absolute_uri(f"/join/{game.code}")
+        # An image, not a link: phones point their camera at it. It is
+        # always dark on white, as many phones can't read the reverse.
+        qr = segno.make_qr(join_url).svg_data_uri(scale=8, dark="#000", light="#fff")
+        context |= {"join_address": f"{request.get_host()}/join", "join_url": join_url, "qr": qr}
+    return context
+
+
+def _show_screen(request: HttpRequest, game: Game, message: str = "") -> HttpResponse:
+    """Show a game's big screen as it is now, as a whole page.
 
     Args:
         request (HttpRequest): The request.
@@ -104,7 +126,7 @@ def _show_lobby(request: HttpRequest, game: Game, message: str = "") -> HttpResp
         message (str): Something to tell the host, if anything.
 
     Returns:
-        HttpResponse: The lobby, or a note that the game is gone.
+        HttpResponse: The page, or a note that the game is gone.
 
     Raises:
         RedisError: If Redis can't be reached.
@@ -112,40 +134,70 @@ def _show_lobby(request: HttpRequest, game: Game, message: str = "") -> HttpResp
     state = live.load(str(game.pk))
     if state is None:
         return render(request, "games/expired.html", {"game": game})
-    join_url = request.build_absolute_uri(f"/join/{game.code}")
-    context = {
-        "game": game,
-        "in_lobby": state.phase is Phase.LOBBY,
-        "over": state.phase.is_over,
-        "message": message,
-        "join_address": f"{request.get_host()}/join",
-        "join_url": join_url,
-        # An image, not a link: phones point their camera at it. It is
-        # always dark on white, as many phones can't read the reverse.
-        "qr": segno.make_qr(join_url).svg_data_uri(scale=8, dark="#000", light="#fff"),
-    }
-    return render(request, "games/lobby.html", context)
+    context = _context(request, game, show(state, timezone.now()))
+    return render(request, "games/screen.html", context | {"message": message})
 
 
 @require_GET
-def lobby(request: HttpRequest, pk: uuid.UUID) -> HttpResponse:
-    """Show players how to join: an address, a code and a QR code.
+def screen(request: HttpRequest, pk: uuid.UUID) -> HttpResponse:
+    """Show a game to the room, from the lobby to the final results.
 
     Args:
         request (HttpRequest): A GET from a host.
         pk (uuid.UUID): The game's ID, from the URL.
 
     Returns:
-        HttpResponse: The lobby, or a note that the game is gone.
+        HttpResponse: The page, or a note that the game is gone.
 
     Raises:
         Http404: If no game with that ID belongs to the organisation.
     """
     game = get_game(request, pk)
     try:
-        return _show_lobby(request, game)
+        return _show_screen(request, game)
     except RedisError:
         return _unavailable(request)
+
+
+@login_not_required  # It answers for itself: see below.
+@require_GET
+def screen_now(request: HttpRequest, pk: uuid.UUID) -> HttpResponse:
+    """Give the big screen what it should show now, if that's new.
+
+    HTMX asks for this every second.
+
+    Args:
+        request (HttpRequest): A GET from the big screen, with "seen"
+            as the key of what it is showing.
+        pk (uuid.UUID): The game's ID, from the URL.
+
+    Returns:
+        HttpResponse: The new screen; or nothing, with status 204, if
+            it would look the same; or 503, which HTMX ignores, if
+            Redis can't be reached.
+
+    Raises:
+        Http404: If no game with that ID belongs to the organisation.
+    """
+    # A redirect to the sign-in page would put it inside the screen.
+    # Loading the page again leads there properly, and says so when a
+    # game has expired.
+    again = HttpResponse(headers={"HX-Refresh": "true"})
+    if not request.user.is_authenticated:
+        return again
+    game = get_game(request, pk)
+    try:
+        state = live.load(str(game.pk))
+    except RedisError as error:
+        # One line, not a whole traceback, as it may come every second.
+        logger.warning("The big screen can't reach Redis: %s", type(error).__name__)
+        return HttpResponse(status=503)
+    if state is None:
+        return again
+    shown = show(state, timezone.now())
+    if request.GET.get("seen") == shown.key:
+        return HttpResponse(status=204)
+    return render(request, "games/_screen.html", _context(request, game, shown))
 
 
 @require_POST
@@ -157,8 +209,8 @@ def begin(request: HttpRequest, pk: uuid.UUID) -> HttpResponse:
         pk (uuid.UUID): The game's ID, from the URL.
 
     Returns:
-        HttpResponse: A redirect to the lobby page, which says the game
-            has begun; or the lobby again, if nobody has joined yet.
+        HttpResponse: A redirect to the big screen; or the lobby again,
+            if nobody has joined yet.
 
     Raises:
         Http404: If no game with that ID belongs to the organisation.
@@ -167,10 +219,10 @@ def begin(request: HttpRequest, pk: uuid.UUID) -> HttpResponse:
     try:
         outcome = live.apply(str(game.pk), StartGame(at=timezone.now()))
         if isinstance(outcome, Rejected) and outcome.reason is Refusal.NO_PLAYERS:
-            return _show_lobby(request, game, "Nobody has joined yet.")
+            return _show_screen(request, game, "Nobody has joined yet.")
     except GameNotFoundError:
-        pass  # The lobby page says that it's over.
+        pass  # The big screen's page says that it's over.
     except RedisError, StaleGameError:
         return _unavailable(request)
     # Pressing the button twice comes here too, and does no harm.
-    return redirect("games:lobby", pk=game.pk)
+    return redirect("games:screen", pk=game.pk)

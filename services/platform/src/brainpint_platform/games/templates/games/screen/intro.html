@@ -1,0 +1,5 @@
+<div class="stage">
+  <p class="round-tag">Round {{ screen.view.round.number }}</p>
+  <h1{% if screen.view.round.title|length > 24 %} class="long"{% endif %}>{{ screen.view.round.title }}</h1>
+  <p class="quiet">{{ screen.view.round.questions }} question{{ screen.view.round.questions|pluralize }}{% if screen.view.round.seconds %} · {{ screen.view.round.seconds }} seconds{% if screen.view.round.questions > 1 %} each{% endif %}{% endif %}</p>
+</div>

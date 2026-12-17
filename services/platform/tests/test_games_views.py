@@ -1,7 +1,12 @@
-"""Tests for the pages that start a game and show its lobby."""
+"""Tests for the pages that start a game and show it to the room."""
+
+import re
+from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 import segno
+from django.contrib.staticfiles import finders
 from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
@@ -14,8 +19,13 @@ from brainpint_platform.games import live
 from brainpint_platform.games.models import Game
 from brainpint_platform.games.opening import open_game
 from brainpint_platform.quizzes.models import Quiz
-from game_core.inputs import EndGame, JoinGame
+from game_core.inputs import EndGame, JoinGame, StartGame, SubmitAnswer, Tick
 from game_core.state import Phase
+from game_core.timing import next_deadline
+
+if TYPE_CHECKING:
+    # The type checker's name for what a test Client answers with.
+    from django.test.client import _MonkeyPatchedWSGIResponse as TestResponse
 
 pytestmark = pytest.mark.django_db
 
@@ -35,8 +45,8 @@ def start_url(quiz: Quiz) -> str:
     return reverse("games:start", kwargs={"quiz_pk": quiz.pk})
 
 
-def lobby_url(game: Game) -> str:
-    """Give the address of a game's lobby.
+def screen_url(game: Game) -> str:
+    """Give the address of a game's big screen.
 
     Args:
         game (Game): The game.
@@ -44,7 +54,7 @@ def lobby_url(game: Game) -> str:
     Returns:
         str: The path.
     """
-    return reverse("games:lobby", kwargs={"pk": game.pk})
+    return reverse("games:screen", kwargs={"pk": game.pk})
 
 
 def test_starting_a_game_stores_it_and_shows_the_code_and_qr_code(
@@ -63,13 +73,13 @@ def test_starting_a_game_stores_it_and_shows_the_code_and_qr_code(
     response = host_client.post(start_url(ready_quiz))
 
     game = Game.objects.get()
-    assertRedirects(response, lobby_url(game))
+    assertRedirects(response, screen_url(game))
     assert (game.quiz, game.venue, game.created_by) == (ready_quiz, None, host)
     state = live.load(str(game.pk))
     assert state is not None
     assert state.phase is Phase.LOBBY
     assert [len(round_.questions) for round_ in state.snapshot.rounds] == [2, 1]
-    page = host_client.get(lobby_url(game))
+    page = host_client.get(screen_url(game))
     assertContains(page, f'<p class="code">{game.code}</p>', html=True)
     assertContains(page, "testserver/join")
     join_url = f"http://testserver/join/{game.code}"
@@ -161,7 +171,7 @@ def test_another_organisation_finds_nothing(
 
     assert rival_client.get(start_url(ready_quiz)).status_code == 404
     assert rival_client.post(start_url(ready_quiz)).status_code == 404
-    assert rival_client.get(lobby_url(game)).status_code == 404
+    assert rival_client.get(screen_url(game)).status_code == 404
     assert Game.objects.count() == 1
 
 
@@ -194,7 +204,7 @@ def test_an_expired_game_is_over(
     game = open_game(ready_quiz, host=host)
     redis.delete(f"{settings.REDIS_PREFIX}:game:{game.pk}")
 
-    response = host_client.get(lobby_url(game))
+    response = host_client.get(screen_url(game))
 
     assertContains(response, "This game is over")
     assertNotContains(response, game.code)
@@ -215,7 +225,7 @@ def test_a_redis_that_is_down_is_explained(
     game = open_game(ready_quiz, host=host)
     settings.REDIS_URL = NO_REDIS
 
-    for response in (host_client.post(start_url(ready_quiz)), host_client.get(lobby_url(game))):
+    for response in (host_client.post(start_url(ready_quiz)), host_client.get(screen_url(game))):
         assertContains(response, "try again", status_code=503)
     assert Game.objects.count() == 1
 
@@ -246,19 +256,19 @@ def test_the_host_begins_the_game(
     """
     game = open_game(ready_quiz, host=host)
     live.apply(str(game.pk), JoinGame(at=timezone.now(), player_id="p1", nickname="Zoë"))
-    assertContains(host_client.get(lobby_url(game)), "Begin the game")
+    assertContains(host_client.get(screen_url(game)), "Start the quiz")
 
     response = host_client.post(begin_url(game), follow=True)
 
-    assertRedirects(response, lobby_url(game))
-    assertContains(response, "The game has begun.")
-    assertNotContains(response, "Begin the game")
+    assertRedirects(response, screen_url(game))
+    assertContains(response, '<p class="round-tag">Round 1</p>', html=True)
+    assertNotContains(response, "Start the quiz")
     state = live.load(str(game.pk))
     assert state is not None
     assert state.phase is Phase.ROUND_INTRO
     assert redis.zrange(f"{settings.REDIS_PREFIX}:alarms", 0, -1) == [str(game.pk).encode()]
     # A second press changes nothing.
-    assertRedirects(host_client.post(begin_url(game)), lobby_url(game))
+    assertRedirects(host_client.post(begin_url(game)), screen_url(game))
     assert live.load(str(game.pk)) == state
 
 
@@ -278,13 +288,13 @@ def test_a_game_needs_a_player_to_begin(
     response = host_client.post(begin_url(game))
 
     assertContains(response, "Nobody has joined yet.")
-    assertContains(response, "Begin the game")
+    assertContains(response, "Start the quiz")
 
 
-def test_a_finished_game_has_no_code_to_join_with(
+def test_a_game_that_is_over_has_no_code_to_join_with(
     redis: Redis, host_client: Client, host: User, ready_quiz: Quiz
 ) -> None:
-    """Its lobby says that it has finished.
+    """Its screen says that it has ended, and stops asking for more.
 
     Args:
         redis (Redis): The test's corner of Redis.
@@ -295,10 +305,11 @@ def test_a_finished_game_has_no_code_to_join_with(
     game = open_game(ready_quiz, host=host)
     live.apply(str(game.pk), EndGame(at=timezone.now()))
 
-    response = host_client.get(lobby_url(game))
+    response = host_client.get(screen_url(game))
 
-    assertContains(response, "This game has finished.")
+    assertContains(response, "The host has ended this game.")
     assertNotContains(response, game.code)
+    assertNotContains(response, "hx-get")
 
 
 def test_beginning_can_fail(
@@ -328,3 +339,133 @@ def test_beginning_can_fail(
 
     settings.REDIS_URL = NO_REDIS
     assertContains(host_client.post(begin_url(game)), "try again", status_code=503)
+
+
+def poll(client: Client, game: Game, seen: str = "") -> TestResponse:
+    """Ask what the big screen should show now, as HTMX does.
+
+    Args:
+        client (Client): A browser.
+        game (Game): The game.
+        seen (str): The key of what it is showing.
+
+    Returns:
+        TestResponse: The answer.
+    """
+    url = reverse("games:screen_now", kwargs={"pk": game.pk})
+    return client.get(url, {"seen": seen}, headers={"HX-Request": "true"})
+
+
+def test_the_big_screen_is_only_sent_what_is_new(
+    redis: Redis, host_client: Client, host: User, ready_quiz: Quiz
+) -> None:
+    """Nothing comes until someone joins, and then only the screen.
+
+    Args:
+        redis (Redis): The test's corner of Redis.
+        host_client (Client): The host's browser.
+        host (User): The host.
+        ready_quiz (Quiz): A quiz of two rounds.
+    """
+    game = open_game(ready_quiz, host=host)
+    page = host_client.get(screen_url(game))
+    seen = page.context["screen"].key
+    assertContains(page, f'/screen/now/?seen={seen}" hx-trigger="every 1s"')
+
+    assert poll(host_client, game, seen).status_code == 204
+    live.apply(str(game.pk), JoinGame(at=timezone.now(), player_id="p1", nickname="<b>Zoë"))
+    response = poll(host_client, game, seen)
+
+    assertContains(response, "&lt;b&gt;Zoë")
+    assertContains(response, 'id="screen"')
+    assertNotContains(response, "<html")
+
+
+def test_every_screen_of_a_game_can_be_shown(
+    redis: Redis, host_client: Client, host: User, ready_quiz: Quiz
+) -> None:
+    """The timers are sent by hand, so this takes no time at all.
+
+    Args:
+        redis (Redis): The test's corner of Redis.
+        host_client (Client): The host's browser.
+        host (User): The host.
+        ready_quiz (Quiz): A quiz of two rounds, of 2 and 1 questions.
+    """
+    game = open_game(ready_quiz, host=host)
+    game_id = str(game.pk)
+    now = timezone.now()
+    live.apply(game_id, JoinGame(at=now, player_id="p1", nickname="Zoë"))
+    live.apply(game_id, StartGame(at=now))
+    stages = []
+    while True:
+        state = live.load(game_id)
+        assert state is not None
+        response = poll(host_client, game)
+        stages.append(response.context["screen"].stage)
+        assertNotContains(response, "None")
+        if state.phase.is_over:
+            break
+        if state.phase is Phase.QUESTION_OPEN:
+            question = state.current_question
+            live.apply(
+                game_id,
+                SubmitAnswer(
+                    at=now,
+                    player_id="p1",
+                    question_id=question.question_id,
+                    option_id=question.correct_option_id,
+                ),
+            )
+        due = next_deadline(state)
+        assert due is not None
+        live.apply(game_id, Tick(at=due))
+
+    assert stages == ["intro", *["question", "reveal"] * 2, "intro", "question", "reveal", "final"]
+    assertContains(response, "Zoë wins! 🎉")
+    assertContains(response, "3 pts")
+    assertContains(response, f'href="{start_url(ready_quiz)}"')
+
+
+def test_the_big_screen_copes_with_trouble(
+    redis: Redis,
+    settings: Settings,
+    host_client: Client,
+    rival_client: Client,
+    host: User,
+    ready_quiz: Quiz,
+) -> None:
+    """What it shows is never replaced by an error or a sign-in form.
+
+    Args:
+        redis (Redis): The test's corner of Redis.
+        settings (Settings): Has the test's key prefix.
+        host_client (Client): The host's browser.
+        rival_client (Client): Another organisation's browser.
+        host (User): The host.
+        ready_quiz (Quiz): A quiz of two rounds.
+    """
+    game = open_game(ready_quiz, host=host)
+    assert poll(rival_client, game).status_code == 404
+
+    signed_out = poll(Client(), game)
+    assert (signed_out.headers["HX-Refresh"], signed_out.content) == ("true", b"")
+
+    redis.delete(f"{settings.REDIS_PREFIX}:game:{game.pk}")
+    expired = poll(host_client, game)
+    assert (expired.headers["HX-Refresh"], expired.content) == ("true", b"")
+
+    settings.REDIS_URL = NO_REDIS
+    assert poll(host_client, game).status_code == 503
+
+
+def test_the_screens_files_are_found() -> None:
+    """The styles, and every font that they name, are served.
+
+    A typing mistake here would show nothing but plain text.
+    """
+    for name in ("css/tokens.css", "css/screen.css"):
+        path = finders.find(name)
+        assert path is not None
+        for file in re.findall(r'url\("\.\./([^"]+)"\)', Path(path).read_text()):
+            assert finders.find(file) is not None, file

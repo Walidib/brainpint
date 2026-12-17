@@ -1,0 +1,24 @@
+{% include "games/screen/_prompt.html" %}
+<ul class="answers">
+  {% for option in screen.view.question.options %}
+    {% if option.option_id == screen.view.question.correct_option_id %}
+      <li class="answer right">
+        <span class="coaster {{ option.letter|lower }}">{{ option.letter }}</span>
+        <span class="text{% if option.text|length > 60 %} long{% endif %}">{{ option.text }}</span>
+        <span class="status">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="var(--border-correct)"/><path d="M7 12.5l3.5 3.5L17 9" fill="none" stroke="var(--bg-correct)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Correct
+        </span>
+      </li>
+    {% else %}
+      <li class="answer wrong">
+        <span class="coaster {{ option.letter|lower }}">{{ option.letter }}</span>
+        <span class="text{% if option.text|length > 60 %} long{% endif %}">{{ option.text }}</span>
+      </li>
+    {% endif %}
+  {% endfor %}
+</ul>
+<div class="bottom">
+  <p class="result">{{ screen.right_count }} of {{ screen.view.players|length }} got it right</p>
+  <p>{{ screen.votes }}</p>
+</div>

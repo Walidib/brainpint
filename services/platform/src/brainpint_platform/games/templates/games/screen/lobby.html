@@ -1,0 +1,31 @@
+<div class="lobby">
+  <section class="card">
+    <h1>Grab your phone!</h1>
+    <ol>
+      <li>Scan the code, or go to {{ join_address }}</li>
+      <li>Type the game code</li>
+      <li>Pick a nickname</li>
+    </ol>
+    <div class="join push">
+      <div class="game-code">
+        <p class="label">Game code</p>
+        <p class="code">{{ game.code }}</p>
+      </div>
+      <img src="{{ qr }}" alt="QR code that opens {{ join_url }}">
+    </div>
+  </section>
+  <section class="card">
+    <h2>Players · {{ screen.view.players|length }}</h2>
+    <ul class="chips">
+      {% for chip in screen.chips %}<li class="chip {{ chip.colour }}">{{ chip.nickname }}</li>{% endfor %}
+    </ul>
+    {% if screen.more_players %}<p class="note">and {{ screen.more_players }} more</p>{% endif %}
+    {% if message %}<p class="message" role="status">{{ message }}</p>{% endif %}
+    <p class="note push">Late? You can still join after the quiz starts.</p>
+    {# Kept as it is when the rest is replaced, so a click isn't lost. #}
+    <form id="begin" hx-preserve method="post" action="{% url 'games:begin' pk=game.pk %}">
+      {% csrf_token %}
+      <button class="button brand" type="submit">Start the quiz</button>
+    </form>
+  </section>
+</div>

@@ -12,7 +12,7 @@ from datetime import datetime
 from game_core.scoring import LeaderboardRow, OptionCount, leaderboard, option_counts
 from game_core.snapshot import QuestionKind
 from game_core.state import GameState, Phase
-from game_core.timing import answer_deadline, base_deadline, next_deadline
+from game_core.timing import answer_deadline, base_deadline, leaderboard_at, next_deadline
 
 _LETTERS = "ABCD"
 
@@ -65,12 +65,17 @@ class RoundView:
         count (int): How many rounds the game has.
         title (str): Its title.
         category (str): Its category.
+        questions (int): How many questions it has.
+        seconds (int | None): The time for each of them; None if they
+            differ.
     """
 
     number: int
     count: int
     title: str
     category: str
+    questions: int
+    seconds: int | None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -92,6 +97,9 @@ class BigScreenView:
             option; empty until the question closes.
         leaderboard (tuple[LeaderboardRow, ...]): The standings; empty
             until a question closes.
+        leaderboard_at (datetime | None): When to show the standings in
+            place of the right answer; None unless a round has just
+            ended and another follows.
     """
 
     version: int
@@ -104,6 +112,7 @@ class BigScreenView:
     answered_count: int
     option_counts: tuple[OptionCount, ...]
     leaderboard: tuple[LeaderboardRow, ...]
+    leaderboard_at: datetime | None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -160,6 +169,7 @@ def big_screen_view(state: GameState) -> BigScreenView:
         answered_count=len(state.answers),
         option_counts=(option_counts(state.current_question, state.results[-1]) if closed else ()),
         leaderboard=leaderboard(state) if closed or state.phase is Phase.FINISHED else (),
+        leaderboard_at=leaderboard_at(state),
     )
 
 
@@ -210,11 +220,15 @@ def _round_view(state: GameState) -> RoundView | None:
     """
     if state.phase is Phase.LOBBY or state.phase.is_over:
         return None
+    default = state.snapshot.settings.seconds_per_question
+    times = {question.seconds or default for question in state.current_round.questions}
     return RoundView(
         number=state.round_index + 1,
         count=len(state.snapshot.rounds),
         title=state.current_round.title,
         category=state.current_round.category,
+        questions=len(state.current_round.questions),
+        seconds=times.pop() if len(times) == 1 else None,
     )
 
 
