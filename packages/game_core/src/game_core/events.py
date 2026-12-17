@@ -9,7 +9,7 @@ from datetime import datetime
 from typing import ClassVar
 
 from game_core.scoring import LeaderboardRow, OptionCount
-from game_core.snapshot import Option
+from game_core.snapshot import GameSnapshot, Option
 from game_core.state import PlayerResult
 
 
@@ -39,6 +39,22 @@ class _Event:
                 never causes two events of the same type.
         """
         return f"{self.game_id}:{self.seq}:{self.type}"
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class GameCreated(_Event):
+    """The host opened a lobby. The first event of every game.
+
+    It comes from whoever creates the game, not from `apply()`, and
+    its `seq` is 0.
+
+    Attributes:
+        snapshot (GameSnapshot): The quiz, with its answers, so this
+            event is for our own services and never for players.
+    """
+
+    type: ClassVar[str] = "game.created"
+    snapshot: GameSnapshot
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -191,7 +207,8 @@ class GameCancelled(_Event):
 
 
 type GameEvent = (
-    PlayerJoined
+    GameCreated
+    | PlayerJoined
     | GameStarted
     | RoundStarted
     | QuestionOpened

@@ -11,6 +11,7 @@ from copy import deepcopy
 from dataclasses import replace
 from datetime import datetime, timedelta
 
+from game_driver import Driver
 from game_strategies import History, histories
 from hypothesis import given, settings
 from hypothesis import strategies as st
@@ -319,6 +320,27 @@ def test_11_the_same_inputs_play_out_the_same_way(history: History) -> None:
 # Characters that can't be seen on their own: spaces, joiners, a text
 # direction override, an accent with no letter, and "blank" symbols.
 UNSEEN = " \u3000\u200b\u200c\u200d\u202e\u0308\ufe0f\u115f\u1160\u2800\u3164\uffa0"
+
+
+@settings(on_random_games, max_examples=50)
+@given(histories())
+def test_a_stored_game_plays_out_the_same_way(history: History) -> None:
+    """Through the service and adapters, nothing is lost or added.
+
+    Args:
+        history (History): A random game, played with `apply()` alone.
+    """
+    game = Driver(history.start.snapshot)
+    for step in history.steps:
+        refusal = game.send(step.game_input)
+        assert refusal == getattr(step.outcome, "reason", None)
+    assert game.state == history.states[-1]
+    assert game.events == [
+        event
+        for step in history.steps
+        if isinstance(step.outcome, Accepted)
+        for event in step.outcome.events
+    ]
 
 
 @settings(deadline=None, max_examples=500)

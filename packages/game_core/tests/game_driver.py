@@ -1,9 +1,11 @@
 """A small helper that plays a game for the tests.
 
-It keeps the current state, counts time in seconds from the start, and
-checks on every input that the version went up exactly when it should.
+The game is played through `GameService` on the in-memory adapters, as
+it would be for real. The helper counts time in seconds from the start,
+and checks every input's effect on the store, the bus and the runner.
 """
 
+import asyncio
 from datetime import UTC, datetime, timedelta
 
 from game_core.events import GameEvent
@@ -16,9 +18,17 @@ from game_core.inputs import (
     SubmitAnswer,
     Tick,
 )
-from game_core.rules import Accepted, Refusal, apply
+from game_core.memory import (
+    FakeClock,
+    FakeRunner,
+    MemoryEventBus,
+    MemoryGameStore,
+    NoBroadcaster,
+)
+from game_core.rules import Accepted, Refusal
+from game_core.service import GameService
 from game_core.snapshot import GameSnapshot
-from game_core.state import GameState, TimeAllowance
+from game_core.state import TimeAllowance
 from game_core.timing import next_deadline
 
 START = datetime(2026, 12, 14, 20, 0, tzinfo=UTC)
@@ -37,7 +47,7 @@ def clock(seconds: float) -> datetime:
 
 
 class Driver:
-    """Plays a game, one input at a time.
+    """Plays a stored game, one input at a time.
 
     Attributes:
         state (GameState): The game now.
@@ -50,7 +60,13 @@ class Driver:
         Args:
             snapshot (GameSnapshot): The game to play.
         """
-        self.state = GameState(snapshot=snapshot)
+        self._store = MemoryGameStore()
+        self._bus = MemoryEventBus()
+        self._runner = FakeRunner(FakeClock(START))
+        self._service = GameService(
+            store=self._store, bus=self._bus, runner=self._runner, broadcaster=NoBroadcaster()
+        )
+        self.state = asyncio.run(self._service.create(snapshot, START))
         self.events: list[GameEvent] = []
 
     def send(self, game_input: GameInput) -> Refusal | None:
@@ -62,9 +78,16 @@ class Driver:
         Returns:
             Refusal | None: Why it was refused, or None if it wasn't.
         """
-        outcome = apply(self.state, game_input)
+        game_id = self.state.snapshot.game_id
+        published = len(self._bus.published)
+        outcome = asyncio.run(self._service.apply(game_id, game_input))
+        stored = asyncio.run(self._store.load(game_id))
+        new_events = tuple(self._bus.published[published:])
         if not isinstance(outcome, Accepted):
+            assert (stored, new_events) == (self.state, ())
             return outcome.reason
+        assert (stored, new_events) == (outcome.state, outcome.events)
+        assert self._runner.alarm(game_id) == next_deadline(outcome.state)
         if outcome.state is self.state:
             assert outcome.events == ()
         else:

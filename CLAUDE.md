@@ -8,7 +8,7 @@ Three parts share one set of game rules. Every outside dependency sits behind an
 
 | Part | Owns |
 |---|---|
-| `packages/game_core/` | Pure, typed Python, no framework: game state machine (lobby → question open → question closed → finished), answer checking, scoring, leaderboard. Receives inputs, returns new state + events. |
+| `packages/game_core/` | Pure, typed Python, no framework: game state machine (lobby → question open → question closed → finished), answer checking, scoring, leaderboard. Receives inputs, returns new state + events. Also the ports (Protocols), their in-memory adapters, and `GameService`, which joins the two. |
 | `services/platform/` | Django: hosts/accounts, question packs (draft → review → published), quiz builder, game history, billing, admin. PostgreSQL. Publishes `game.created`, consumes `game.finished`. |
 | `services/game_api/` | FastAPI: join (signed short-lived player token), current state, submit answer; later WebSockets. Publishes `answer.submitted`. |
 | `services/workers/` | Event consumers, game runner, Lambda handlers. |

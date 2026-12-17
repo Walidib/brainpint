@@ -169,7 +169,7 @@ Each accepted input returns zero or more events. Every event carries `game_id`, 
 
 | Event | Payload | Published to |
 |---|---|---|
-| `game.created` | the snapshot (published by Django, not the core) | game runner |
+| `game.created` | the snapshot, answers included, so never for players (published by `GameService.create()`, with `seq` 0) | our own services |
 | `player.joined` | `player_id`, `nickname` | big screen |
 | `game.started` | `player_count` | |
 | `round.started` | `round_index`, `round_count`, `title`, `category` | |
@@ -231,9 +231,24 @@ packages/game_core/src/game_core/
 ├── events.py     # the events above
 ├── timing.py     # deadlines, extra time, next_deadline()
 ├── rules.py      # apply(), refusals
+├── service.py    # GameService: plays a stored game through the ports
 ├── scoring.py    # answer checking, scores, leaderboard
-└── views.py      # big_screen_view(), player_view()
+├── views.py      # big_screen_view(), player_view()
+├── ports/        # what the game needs from outside, as Protocols
+└── memory/       # in-memory versions of every port, for tests
 ```
+
+## Playing a stored game
+
+`GameService` joins the rules to the ports ([ADR 0012](adr/0012-ports-and-the-game-service.md)). The game API, the game runner and later the Lambda handlers all use it, so every input is handled the same way:
+
+1. Load the game from the **game state store**.
+2. Apply the input. A refusal ends here, and changes nothing.
+3. Save the new state, but only if the stored version is still the one that was loaded. If it isn't, go back to 1.
+4. Tell the **game runner** when to wake the game next (`next_deadline()`).
+5. Publish the events on the **event bus**, and tell the **broadcaster** that the game changed.
+
+The contract tests in `packages/game_core/tests/adapter_contracts.py` say what every store and event bus must do. Each new adapter subclasses them.
 
 ## Decisions for later
 
