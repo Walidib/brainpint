@@ -4,11 +4,14 @@ version = "0.1.0"
 description = "brainpint's Django platform: hosts, question bank, quiz builder, game history, billing and admin."
 requires-python = ">=3.14,<3.15"
 dependencies = [
+    "brainpint-adapters",
+    "brainpint-game-core",
     "dj-database-url>=3.1.2",
     "django>=6.1.4",
     "django-stubs-ext>=6.1.2",
     "gunicorn>=27.0.1",
     "psycopg[binary]>=3.3.9",
+    "redis>=8.2.0",
     "whitenoise>=6.12.0",
 ]
 

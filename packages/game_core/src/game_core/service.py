@@ -25,6 +25,33 @@ class GameNotFoundError(Exception):
     """There is no such game, or it ended long enough ago to be gone."""
 
 
+async def create_game(
+    snapshot: GameSnapshot, at: datetime, *, store: GameStore, bus: EventBus
+) -> GameState:
+    """Open a new game's lobby.
+
+    Nothing is timed or on screen yet, so this needs only two of the
+    ports. Django creates games with it.
+
+    Args:
+        snapshot (GameSnapshot): The quiz and its settings.
+        at (datetime): The time now.
+        store (GameStore): Where games are kept.
+        bus (EventBus): Where events are published.
+
+    Returns:
+        GameState: The new game.
+
+    Raises:
+        CodeTakenError: If another game has the code. Try another.
+    """
+    state = GameState(snapshot=snapshot)
+    await store.create(state)
+    created = GameCreated(game_id=snapshot.game_id, seq=state.version, at=at, snapshot=snapshot)
+    await bus.publish((created,))
+    return state
+
+
 class GameService:
     """Applies inputs to stored games."""
 
@@ -57,13 +84,7 @@ class GameService:
         Raises:
             CodeTakenError: If another game has the code. Try another.
         """
-        state = GameState(snapshot=snapshot)
-        await self._store.create(state)
-        created = GameCreated(
-            game_id=snapshot.game_id, seq=state.version, at=at, snapshot=snapshot
-        )
-        await self._bus.publish((created,))
-        return state
+        return await create_game(snapshot, at, store=self._store, bus=self._bus)
 
     async def apply(self, game_id: str, game_input: GameInput) -> Outcome:
         """Apply an input to a stored game.

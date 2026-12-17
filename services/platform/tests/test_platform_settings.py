@@ -19,6 +19,7 @@ PRODUCTION_ENV = {
     "DJANGO_SECRET_KEY": "x" * 50,
     "DJANGO_ALLOWED_HOSTS": "quiz.example.com, www.quiz.example.com",
     "DATABASE_URL": "postgresql://user:password@db.example.com:5432/brainpint",
+    "REDIS_URL": "redis://redis.example.com:6379/0",
 }
 
 
@@ -57,6 +58,7 @@ def test_development_defaults_need_no_environment(monkeypatch: pytest.MonkeyPatc
     assert loaded["DEBUG"] is True
     assert loaded["ALLOWED_HOSTS"] == ["brainpint.local", "localhost", "127.0.0.1", "[::1]"]
     assert loaded["DATABASES"]["default"]["PORT"] == 5434
+    assert loaded["REDIS_URL"] == "redis://localhost:6380/0"
 
 
 def test_production_reads_everything_from_the_environment(
@@ -80,7 +82,9 @@ def test_production_reads_everything_from_the_environment(
     assert loaded["CSRF_COOKIE_SECURE"] is True
 
 
-@pytest.mark.parametrize("missing", ["DJANGO_SECRET_KEY", "DJANGO_ALLOWED_HOSTS", "DATABASE_URL"])
+@pytest.mark.parametrize(
+    "missing", ["DJANGO_SECRET_KEY", "DJANGO_ALLOWED_HOSTS", "DATABASE_URL", "REDIS_URL"]
+)
 def test_production_refuses_to_start_without_a_required_setting(
     monkeypatch: pytest.MonkeyPatch, missing: str
 ) -> None:

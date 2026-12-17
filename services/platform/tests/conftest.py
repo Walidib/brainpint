@@ -6,15 +6,18 @@ available to the tests in this folder, with no import needed.
 
 from collections.abc import Callable, Iterator
 from typing import Any
+from uuid import uuid4
 
 import pytest
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.utils import timezone
+from pytest_django import Settings
+from redis import Redis
 
 from brainpint_platform.accounts.models import Membership, Organisation, User
 from brainpint_platform.questions.models import Category, Option, Pack, Question
-from brainpint_platform.quizzes.models import Quiz, Round
+from brainpint_platform.quizzes.models import Quiz, Round, RoundQuestion
 
 # Moves the test database to some migrations and returns the models as
 # they were there; see the `migrate_to` fixture.
@@ -235,4 +238,52 @@ def quiz(host: User) -> Quiz:
     assert organisation is not None
     quiz = Quiz.objects.create(organisation=organisation, title="Friday quiz", created_by=host)
     Round.objects.create(quiz=quiz, position=1)
+    return quiz
+
+
+@pytest.fixture
+def redis(settings: Settings) -> Iterator[Redis]:
+    """Point the site at a corner of Redis that nothing else uses.
+
+    Any test that opens a game needs this.
+
+    Args:
+        settings (Settings): pytest-django's settings, which go
+            back to normal after the test.
+
+    Yields:
+        Redis: An open client. The test's keys all start with
+            `settings.REDIS_PREFIX`, and are deleted afterwards.
+    """
+    settings.REDIS_PREFIX = f"test-{uuid4().hex}"
+    with Redis.from_url(settings.REDIS_URL) as client:
+        yield client
+        for key in client.scan_iter(f"{settings.REDIS_PREFIX}:*"):
+            client.delete(key)
+
+
+@pytest.fixture
+def ready_quiz(quiz: Quiz, music: Category, make_question: MakeQuestion) -> Quiz:
+    """Make the host's quiz one that can be played.
+
+    Args:
+        quiz (Quiz): "Friday quiz", with one empty mixed round.
+        music (Category): The second round's category.
+        make_question (MakeQuestion): Makes published questions.
+
+    Returns:
+        Quiz: The quiz, with two questions in its mixed round, "Mixed
+            one" and "Mixed two", then a Music round with one, "Music
+            one".
+    """
+    mixed = quiz.rounds.get()
+    second = Round.objects.create(quiz=quiz, position=2, category=music)
+    for round_, position, prompt in [
+        (mixed, 1, "Mixed one"),
+        (mixed, 2, "Mixed two"),
+        (second, 1, "Music one"),
+    ]:
+        RoundQuestion.objects.create(
+            round=round_, question=make_question(prompt), position=position
+        )
     return quiz

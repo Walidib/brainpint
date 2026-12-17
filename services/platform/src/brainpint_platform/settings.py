@@ -95,6 +95,7 @@ INSTALLED_APPS = [
     "brainpint_platform.accounts",
     "brainpint_platform.questions",
     "brainpint_platform.quizzes",
+    "brainpint_platform.games",
 ]
 
 # Our own user model, which signs in by email. It must be set before
@@ -159,6 +160,17 @@ DATABASES = {
 # Fail fast when the database is unreachable, so the health check
 # answers quickly.
 DATABASES["default"]["OPTIONS"] = {"connect_timeout": 3}
+
+# Where games live while they are played, shared with the game API.
+# Locally this is the Docker Compose Redis; production must set
+# REDIS_URL.
+REDIS_URL = os.environ.get("REDIS_URL", "")
+if IS_PRODUCTION and not REDIS_URL:
+    raise ImproperlyConfigured("REDIS_URL must be set in production")
+REDIS_URL = REDIS_URL or "redis://localhost:6380/0"
+# What every key starts with. Tests use another, to keep out of the way
+# of real games.
+REDIS_PREFIX = "brainpint"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 

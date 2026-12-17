@@ -208,21 +208,27 @@ name = "brainpint-platform"
 version = "0.1.0"
 source = { editable = "services/platform" }
 dependencies = [
+    { name = "brainpint-adapters" },
+    { name = "brainpint-game-core" },
     { name = "dj-database-url" },
     { name = "django" },
     { name = "django-stubs-ext" },
     { name = "gunicorn" },
     { name = "psycopg", extra = ["binary"] },
+    { name = "redis" },
     { name = "whitenoise" },
 ]
 
 [package.metadata]
 requires-dist = [
+    { name = "brainpint-adapters", editable = "packages/adapters" },
+    { name = "brainpint-game-core", editable = "packages/game_core" },
     { name = "dj-database-url", specifier = ">=3.1.2" },
     { name = "django", specifier = ">=6.1.4" },
     { name = "django-stubs-ext", specifier = ">=6.1.2" },
     { name = "gunicorn", specifier = ">=27.0.1" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.3.9" },
+    { name = "redis", specifier = ">=8.2.0" },
     { name = "whitenoise", specifier = ">=6.12.0" },
 ]
 
