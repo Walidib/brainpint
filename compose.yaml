@@ -70,6 +70,19 @@ services:
       redis:
         condition: service_healthy
 
+  # Moves games on when their timers run out.
+  game_runner:
+    build:
+      context: .
+      dockerfile: services/workers/Dockerfile
+      target: runtime
+    environment:
+      BRAINPINT_ENV: development
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      redis:
+        condition: service_healthy
+
 volumes:
   postgres-data:
   redis-data:

@@ -9,4 +9,5 @@ app_name = "games"
 urlpatterns = [
     path("start/<int:quiz_pk>/", views.start, name="start"),
     path("<uuid:pk>/", views.lobby, name="lobby"),
+    path("<uuid:pk>/begin/", views.begin, name="begin"),
 ]

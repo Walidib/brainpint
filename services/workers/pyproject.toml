@@ -3,7 +3,12 @@ name = "brainpint-workers"
 version = "0.1.0"
 description = "brainpint's workers: the game runner and event consumers, later the Lambda handlers."
 requires-python = ">=3.14,<3.15"
-dependencies = []
+dependencies = [
+    "brainpint-adapters",
+    "brainpint-game-core",
+    "pydantic-settings>=2.16.3",
+    "redis>=8.2.0",
+]
 
 [build-system]
 requires = ["uv_build>=0.9,<0.14"]

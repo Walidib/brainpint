@@ -13,14 +13,14 @@ from redis.asyncio import Redis
 from brainpint_adapters.codec import decode_event
 from brainpint_adapters.redis_event_bus import RedisEventBus
 from brainpint_adapters.redis_game_store import RedisGameStore
-from game_api.dependencies import NoAlarms, get_now
+from brainpint_adapters.redis_games import redis_games
+from game_api.dependencies import get_now
 from game_api.main import create_app
 from game_api.settings import Settings
 from game_core.events import GameEvent
 from game_core.inputs import GameInput, StartGame
-from game_core.memory import FakeClock, NoBroadcaster
+from game_core.memory import FakeClock
 from game_core.rules import Accepted
-from game_core.service import GameService
 from game_core.state import GameState
 
 
@@ -130,9 +130,7 @@ class Stage:
         self._redis = redis
         self._store = RedisGameStore(redis, prefix=prefix)
         self._bus = RedisEventBus(redis, prefix=prefix)
-        self._games = GameService(
-            store=self._store, bus=self._bus, runner=NoAlarms(), broadcaster=NoBroadcaster()
-        )
+        self._games = redis_games(redis, prefix=prefix)
 
     async def open(self, max_players: int = 4) -> None:
         """Open a lobby: two questions, then a round of one.

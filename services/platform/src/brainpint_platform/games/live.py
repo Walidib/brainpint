@@ -16,6 +16,9 @@ from redis.asyncio import Redis
 
 from brainpint_adapters.redis_event_bus import RedisEventBus
 from brainpint_adapters.redis_game_store import RedisGameStore
+from brainpint_adapters.redis_games import redis_games
+from game_core.inputs import GameInput
+from game_core.rules import Outcome
 from game_core.service import create_game
 from game_core.snapshot import GameSnapshot
 from game_core.state import GameState
@@ -72,3 +75,23 @@ async def load(game_id: str) -> GameState | None:
     """
     async with _connect() as redis:
         return await RedisGameStore(redis, prefix=settings.REDIS_PREFIX).load(game_id)
+
+
+@async_to_sync
+async def apply(game_id: str, game_input: GameInput) -> Outcome:
+    """Give a game an input from its host.
+
+    Args:
+        game_id (str): The game's ID.
+        game_input (GameInput): What the host did, and when.
+
+    Returns:
+        Outcome: The game now, or the reason it was refused.
+
+    Raises:
+        GameNotFoundError: If the game has expired.
+        StaleGameError: If the game kept changing on every attempt.
+        RedisError: If Redis can't be reached.
+    """
+    async with _connect() as redis:
+        return await redis_games(redis, prefix=settings.REDIS_PREFIX).apply(game_id, game_input)

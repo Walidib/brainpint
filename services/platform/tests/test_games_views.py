@@ -4,6 +4,7 @@ import pytest
 import segno
 from django.test import Client
 from django.urls import reverse
+from django.utils import timezone
 from pytest_django import Settings
 from pytest_django.asserts import assertContains, assertNotContains, assertRedirects
 from redis import Redis
@@ -13,6 +14,7 @@ from brainpint_platform.games import live
 from brainpint_platform.games.models import Game
 from brainpint_platform.games.opening import open_game
 from brainpint_platform.quizzes.models import Quiz
+from game_core.inputs import EndGame, JoinGame
 from game_core.state import Phase
 
 pytestmark = pytest.mark.django_db
@@ -216,3 +218,113 @@ def test_a_redis_that_is_down_is_explained(
     for response in (host_client.post(start_url(ready_quiz)), host_client.get(lobby_url(game))):
         assertContains(response, "try again", status_code=503)
     assert Game.objects.count() == 1
+
+
+def begin_url(game: Game) -> str:
+    """Give the address that a lobby's button posts to.
+
+    Args:
+        game (Game): The game.
+
+    Returns:
+        str: The path.
+    """
+    return reverse("games:begin", kwargs={"pk": game.pk})
+
+
+def test_the_host_begins_the_game(
+    redis: Redis, settings: Settings, host_client: Client, host: User, ready_quiz: Quiz
+) -> None:
+    """The first round shows, and an alarm is set for what follows.
+
+    Args:
+        redis (Redis): The test's corner of Redis.
+        settings (Settings): Has the test's key prefix.
+        host_client (Client): The host's browser.
+        host (User): The host.
+        ready_quiz (Quiz): A quiz of two rounds.
+    """
+    game = open_game(ready_quiz, host=host)
+    live.apply(str(game.pk), JoinGame(at=timezone.now(), player_id="p1", nickname="Zoë"))
+    assertContains(host_client.get(lobby_url(game)), "Begin the game")
+
+    response = host_client.post(begin_url(game), follow=True)
+
+    assertRedirects(response, lobby_url(game))
+    assertContains(response, "The game has begun.")
+    assertNotContains(response, "Begin the game")
+    state = live.load(str(game.pk))
+    assert state is not None
+    assert state.phase is Phase.ROUND_INTRO
+    assert redis.zrange(f"{settings.REDIS_PREFIX}:alarms", 0, -1) == [str(game.pk).encode()]
+    # A second press changes nothing.
+    assertRedirects(host_client.post(begin_url(game)), lobby_url(game))
+    assert live.load(str(game.pk)) == state
+
+
+def test_a_game_needs_a_player_to_begin(
+    redis: Redis, host_client: Client, host: User, ready_quiz: Quiz
+) -> None:
+    """The host is told, and can press the button again.
+
+    Args:
+        redis (Redis): The test's corner of Redis.
+        host_client (Client): The host's browser.
+        host (User): The host.
+        ready_quiz (Quiz): A quiz of two rounds.
+    """
+    game = open_game(ready_quiz, host=host)
+
+    response = host_client.post(begin_url(game))
+
+    assertContains(response, "Nobody has joined yet.")
+    assertContains(response, "Begin the game")
+
+
+def test_a_finished_game_has_no_code_to_join_with(
+    redis: Redis, host_client: Client, host: User, ready_quiz: Quiz
+) -> None:
+    """Its lobby says that it has finished.
+
+    Args:
+        redis (Redis): The test's corner of Redis.
+        host_client (Client): The host's browser.
+        host (User): The host.
+        ready_quiz (Quiz): A quiz of two rounds.
+    """
+    game = open_game(ready_quiz, host=host)
+    live.apply(str(game.pk), EndGame(at=timezone.now()))
+
+    response = host_client.get(lobby_url(game))
+
+    assertContains(response, "This game has finished.")
+    assertNotContains(response, game.code)
+
+
+def test_beginning_can_fail(
+    redis: Redis,
+    settings: Settings,
+    host_client: Client,
+    rival_client: Client,
+    host: User,
+    ready_quiz: Quiz,
+) -> None:
+    """The game isn't theirs, has gone, or Redis is down.
+
+    Args:
+        redis (Redis): The test's corner of Redis.
+        settings (Settings): Has the test's key prefix.
+        host_client (Client): The host's browser.
+        rival_client (Client): Another organisation's browser.
+        host (User): The host.
+        ready_quiz (Quiz): A quiz of two rounds.
+    """
+    game = open_game(ready_quiz, host=host)
+    assert rival_client.post(begin_url(game)).status_code == 404
+    assert host_client.get(begin_url(game)).status_code == 405
+
+    redis.delete(f"{settings.REDIS_PREFIX}:game:{game.pk}")
+    assertContains(host_client.post(begin_url(game), follow=True), "This game is over")
+
+    settings.REDIS_URL = NO_REDIS
+    assertContains(host_client.post(begin_url(game)), "try again", status_code=503)

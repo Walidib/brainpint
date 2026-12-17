@@ -10,37 +10,19 @@ from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from redis.asyncio import Redis
 
-from brainpint_adapters.redis_event_bus import RedisEventBus
 from brainpint_adapters.redis_game_store import RedisGameStore
+from brainpint_adapters.redis_games import redis_games
 from game_api.guesses import GuessLimit
 from game_api.problems import refused
 from game_api.settings import Settings
 from game_api.tokens import InvalidTokenError, PlayerIdentity, PlayerTokens
 from game_api.turns import Turns
-from game_core.memory import NoBroadcaster
 from game_core.rules import Refusal
 from game_core.service import GameService
 
 # Reads the "Authorization: Bearer <token>" header. With auto_error off,
 # a missing header gets our own answer instead of FastAPI's.
 _bearer = HTTPBearer(auto_error=False, description="The player token from /api/join.")
-
-
-class NoAlarms:
-    """A game runner that never wakes anything.
-
-    The real one is BP-033. Until then nothing moves a game on by
-    itself, but the rules still refuse an answer that comes too late.
-    """
-
-    async def wake(self, game_id: str, at: datetime | None, *, version: int) -> None:
-        """Ignore the request.
-
-        Args:
-            game_id (str): The game.
-            at (datetime | None): When it asked to be woken.
-            version (int): The version of the game that asked.
-        """
 
 
 def get_redis(request: Request) -> Redis:
@@ -114,23 +96,18 @@ def get_store(redis: RedisClient, settings: AppSettings) -> RedisGameStore:
 type Store = Annotated[RedisGameStore, Depends(get_store)]
 
 
-def get_games(redis: RedisClient, settings: AppSettings, store: Store) -> GameService:
+def get_games(redis: RedisClient, settings: AppSettings) -> GameService:
     """Give the service that changes games by the rules.
 
     Args:
         redis (Redis): The app's Redis client.
         settings (Settings): Has the key prefix.
-        store (RedisGameStore): The store.
 
     Returns:
-        GameService: The service.
+        GameService: The service. It also sets the game's next alarm,
+            for the game runner.
     """
-    return GameService(
-        store=store,
-        bus=RedisEventBus(redis, prefix=settings.redis_prefix),
-        runner=NoAlarms(),
-        broadcaster=NoBroadcaster(),
-    )
+    return redis_games(redis, prefix=settings.redis_prefix)
 
 
 def get_guesses(redis: RedisClient, settings: AppSettings) -> GuessLimit:

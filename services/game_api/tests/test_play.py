@@ -9,6 +9,7 @@ from game_stage import Phone, Stage, another_copy
 from httpx import ASGITransport, AsyncClient, Response
 from redis.asyncio import Redis
 
+from brainpint_adapters.redis_game_runner import RedisGameRunner
 from game_api.main import create_app
 from game_api.settings import Settings
 from game_api.tokens import PlayerIdentity, PlayerTokens
@@ -57,6 +58,27 @@ async def test_an_answer_counts_while_the_question_is_open(stage: Stage) -> None
     assert (closed["phase"], closed["correct"], closed["score"]) == ("question_closed", True, 1)
     assert closed["question"]["correct_option_id"] == RIGHT
     assert (missed["correct"], missed["score"], missed["rank"]) == (False, 0, 2)
+
+
+async def test_the_last_answer_brings_the_end_forward(
+    stage: Stage, app: FastAPI, settings: Settings
+) -> None:
+    """The game runner hears from the game API, not only from itself.
+
+    Args:
+        stage (Stage): Everything but the phones.
+        app (FastAPI): The running app.
+        settings (Settings): Has the key prefix.
+    """
+    await stage.open()
+    zoe = await stage.join("Zoë")
+    await stage.ask_first_question()
+    runner = RedisGameRunner(app.state.redis, prefix=settings.redis_prefix)
+
+    await zoe.answer(RIGHT)
+
+    soon = stage.clock.now() + timedelta(seconds=3.01)
+    assert await runner.pick_up(soon) == [stage.game_id]
 
 
 async def test_an_answer_is_rejected_once_the_question_closes(stage: Stage) -> None:

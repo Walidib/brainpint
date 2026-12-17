@@ -244,6 +244,20 @@ requires-dist = [
 name = "brainpint-workers"
 version = "0.1.0"
 source = { editable = "services/workers" }
+dependencies = [
+    { name = "brainpint-adapters" },
+    { name = "brainpint-game-core" },
+    { name = "pydantic-settings" },
+    { name = "redis" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "brainpint-adapters", editable = "packages/adapters" },
+    { name = "brainpint-game-core", editable = "packages/game_core" },
+    { name = "pydantic-settings", specifier = ">=2.16.3" },
+    { name = "redis", specifier = ">=8.2.0" },
+]
 
 [[package]]
 name = "certifi"

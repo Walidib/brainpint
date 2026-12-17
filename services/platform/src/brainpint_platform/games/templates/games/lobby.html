@@ -8,8 +8,20 @@
   <div class="lobby">
     <h1>{{ game.title }}</h1>
     {% if game.venue %}<p>at {{ game.venue }}</p>{% endif %}
+    {% if over %}
+      <p role="status">This game has finished.</p>
+    {% else %}
+    {% if not in_lobby %}<p role="status">The game has begun. Latecomers can still join.</p>{% endif %}
     <p>Scan the QR code, or go to <strong>{{ join_address }}</strong> and type this code:</p>
     <p class="code">{{ game.code }}</p>
     <img src="{{ qr }}" alt="QR code that opens {{ join_url }}">
+    {% if in_lobby %}
+      <p role="status">{{ message }}</p>
+      <form method="post" action="{% url 'games:begin' pk=game.pk %}">
+        {% csrf_token %}
+        <button type="submit">Begin the game</button>
+      </form>
+    {% endif %}
+    {% endif %}
   </div>
 {% endblock %}
