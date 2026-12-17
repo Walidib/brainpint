@@ -1,6 +1,20 @@
 # syntax=docker/dockerfile:1
 # Build from the repository root: docker build -f services/game_api/Dockerfile .
 
+# ---- player: build the page that phones open ----
+FROM node:26-alpine AS player
+
+WORKDIR /app/frontend/player
+COPY frontend/player/package.json frontend/player/package-lock.json ./
+# No package needs its install script to run, so none may.
+RUN npm ci --ignore-scripts
+
+COPY frontend/player/ ./
+# The page shares its colours and fonts with the big screen.
+COPY services/platform/src/brainpint_platform/static /app/services/platform/src/brainpint_platform/static
+RUN npm run build
+
+
 # ---- builder: install the game API and its dependencies into /app/.venv ----
 FROM python:3.14-slim AS builder
 
@@ -35,8 +49,10 @@ FROM python:3.14-slim AS runtime
 RUN groupadd --system app && useradd --system --gid app --no-create-home app
 
 COPY --from=builder --chown=app:app /app/.venv /app/.venv
+COPY --from=player --chown=app:app /app/frontend/player/dist /app/player
 
 ENV PATH="/app/.venv/bin:$PATH" \
+    PLAYER_PAGE=/app/player \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1
 

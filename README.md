@@ -23,7 +23,7 @@ One repository, one [uv](https://docs.astral.sh/uv/) workspace:
 
 ## Running it locally
 
-You need [uv](https://docs.astral.sh/uv/) and Docker. Python 3.14 is pinned in `.python-version`; uv installs it if it's missing.
+You need [uv](https://docs.astral.sh/uv/) and Docker, and [Node](https://nodejs.org/) 24 or later to work on the player page outside Docker. Python 3.14 is pinned in `.python-version`; uv installs it if it's missing.
 
 Locally the site is served as `brainpint.local`. Map it to your machine once by adding these two lines to `/etc/hosts` (for example with `sudo nano /etc/hosts`). macOS uses `.local` for Bonjour, so add both lines: with only the IPv4 one, each lookup can hang for about five seconds.
 
@@ -42,6 +42,7 @@ Each service answers a health check:
 
 - Platform (Django): <http://brainpint.local:8080/healthz>
 - Game API (FastAPI): <http://brainpint.local:8081/healthz>
+- Players join at <http://brainpint.local:8081/join>
 - Game runner: it has no web address, so `docker compose ps` shows its health
 
 To work on the apps with auto-reload, start only the databases and run the apps with uv. They are then at <http://brainpint.local:8000> and <http://brainpint.local:8001>:
@@ -53,6 +54,15 @@ uv run uvicorn game_api.main:create_app --factory --reload --port 8001
 uv run python -m workers.game_runner    # moves games on when their timers run out
 ```
 
+The game API also sends phones the player page, which has to be built first (Docker does this by itself). From `frontend/player`:
+
+```bash
+npm ci --ignore-scripts   # install TypeScript and esbuild
+npm run build             # or npm run watch, to build again after each change
+```
+
+To play on a real phone, set `GAME_API_HOST` and `PLAYER_URL` as `.env.example` explains.
+
 Settings come from environment variables; the defaults match Docker Compose, so a `.env` file is optional. See `.env.example` for the full list.
 
 ## Checks
@@ -60,6 +70,12 @@ Settings come from environment variables; the defaults match Docker Compose, so 
 ```bash
 uv run pre-commit run --all-files   # ruff, ruff format, mypy --strict, gitleaks, file checks
 uv run pytest --cov                 # tests against the Compose PostgreSQL and Redis
+```
+
+And for the player page, from `frontend/player`:
+
+```bash
+npm run check && npm test           # strict types, then the tests
 ```
 
 CI runs the same checks, the tests and a Docker Compose health check on every pull request into `develop` or `main`.

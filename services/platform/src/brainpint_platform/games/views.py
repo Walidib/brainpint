@@ -7,6 +7,7 @@ import logging
 import uuid
 
 import segno
+from django.conf import settings
 from django.contrib.auth.decorators import login_not_required
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -109,11 +110,12 @@ def _context(request: HttpRequest, game: Game, shown: Screen) -> dict[str, objec
     """
     context: dict[str, object] = {"game": game, "screen": shown}
     if shown.stage is Stage.LOBBY:
-        join_url = request.build_absolute_uri(f"/join/{game.code}")
+        join_url = f"{settings.PLAYER_URL}/join/{game.code}"
         # An image, not a link: phones point their camera at it. It is
         # always dark on white, as many phones can't read the reverse.
         qr = segno.make_qr(join_url).svg_data_uri(scale=8, dark="#000", light="#fff")
-        context |= {"join_address": f"{request.get_host()}/join", "join_url": join_url, "qr": qr}
+        address = f"{settings.PLAYER_URL}/join".partition("://")[2]
+        context |= {"join_address": address, "join_url": join_url, "qr": qr}
     return context
 
 

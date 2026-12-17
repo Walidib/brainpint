@@ -15,6 +15,7 @@ coverage.xml
 htmlcov
 staticfiles
 **/node_modules
+frontend/player/dist
 docs
 scripts
 loadtests

@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 from dataclasses import replace
 from datetime import timedelta
 from typing import Any
+from uuid import uuid4
 
 from game_strategies import playable_snapshot
 from httpx import ASGITransport, AsyncClient, Response
@@ -153,7 +154,7 @@ class Stage:
         Returns:
             Phone: The phone, whether or not it got in.
         """
-        wanted = {"code": self.code, "nickname": nickname, **more}
+        wanted = {"code": self.code, "nickname": nickname, "join_key": uuid4().hex, **more}
         return Phone(self._client, await self._client.post("/api/join", json=wanted))
 
     async def do(self, game_input: GameInput) -> None:

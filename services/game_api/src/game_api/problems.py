@@ -57,9 +57,8 @@ class ProblemError(Exception):
 
 _CONFLICT, _UNPROCESSABLE = HTTPStatus.CONFLICT, HTTPStatus.UNPROCESSABLE_ENTITY
 
-# Every refusal that joining or answering can meet. The rest belong to
-# the host's inputs or, for "already_joined", can't happen: each join
-# makes a new player ID.
+# Every refusal that a phone is told about. The rest belong to the
+# host's inputs or, for "already_joined", let the player back in.
 _REFUSALS: dict[Refusal, tuple[HTTPStatus, str]] = {
     Refusal.GAME_OVER: (_CONFLICT, "This game is over."),
     Refusal.GAME_FULL: (_CONFLICT, "This game is full."),

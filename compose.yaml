@@ -48,6 +48,8 @@ services:
       BRAINPINT_ENV: development
       DATABASE_URL: postgresql://${POSTGRES_USER:-brainpint}:${POSTGRES_PASSWORD:-brainpint}@postgres:5432/${POSTGRES_DB:-brainpint}
       REDIS_URL: redis://redis:6379/0
+      # Where the QR code sends phones.
+      PLAYER_URL: ${PLAYER_URL:-http://localhost:${GAME_API_PORT:-8081}}
     ports:
       - "127.0.0.1:${PLATFORM_PORT:-8080}:8000"
     depends_on:
@@ -65,7 +67,8 @@ services:
       BRAINPINT_ENV: development
       REDIS_URL: redis://redis:6379/0
     ports:
-      - "127.0.0.1:${GAME_API_PORT:-8081}:8000"
+      # Only this Mac can connect, unless .env says otherwise.
+      - "${GAME_API_HOST:-127.0.0.1}:${GAME_API_PORT:-8081}:8000"
     depends_on:
       redis:
         condition: service_healthy

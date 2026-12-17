@@ -5,9 +5,9 @@ turn the core's answers into HTTP.
 """
 
 from datetime import datetime
+from hashlib import sha256
 from http import HTTPStatus
 from typing import Annotated, Any
-from uuid import uuid4
 
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, Field
@@ -17,7 +17,7 @@ from game_api.problems import Problem, ProblemError, no_such_game, refused
 from game_api.tokens import PlayerIdentity
 from game_api.turns import Turns
 from game_core.inputs import GameInput, JoinGame, SubmitAnswer
-from game_core.rules import Refusal, Rejected
+from game_core.rules import Outcome, Refusal, Rejected
 from game_core.service import GameNotFoundError, GameService
 from game_core.state import GameState, TimeAllowance
 from game_core.views import PlayerView, player_view
@@ -52,6 +52,8 @@ router = APIRouter(prefix="/api", tags=["play"], dependencies=[Depends(_never_ca
 type Code = Annotated[str, Field(max_length=20)]
 type Nickname = Annotated[str, Field(max_length=200)]
 type Id = Annotated[str, Field(max_length=100)]
+# Long enough that nobody can guess another phone's key.
+type JoinKey = Annotated[str, Field(pattern=r"^[0-9A-Za-z_-]{22,64}$")]
 
 
 class JoinRequest(BaseModel):
@@ -60,12 +62,16 @@ class JoinRequest(BaseModel):
     Attributes:
         code (str): The game's code. Spaces and small letters are fine.
         nickname (str): The name to show on the big screen.
+        join_key (str): A random secret made by the phone. If the reply
+            to joining is lost, sending the same key again carries on
+            as the same player.
         extra_time (TimeAllowance): Extra time to answer, as a
             percentage: 0, 50, 100 or 200. Nobody else is told.
     """
 
     code: Code
     nickname: Nickname
+    join_key: JoinKey
     extra_time: TimeAllowance = 0
 
 
@@ -126,9 +132,23 @@ def _view(state: GameState, player_id: str) -> PlayerView:
     return view
 
 
-async def _apply(
-    games: GameService, turns: Turns, game_id: str, game_input: GameInput
-) -> GameState:
+def _player_id(game_id: str, join_key: str) -> str:
+    """Work out a player's ID from the key their phone made.
+
+    The same key always gives the same player, which is what makes
+    joining safe to repeat. The ID doesn't give the key away.
+
+    Args:
+        game_id (str): The game.
+        join_key (str): The phone's secret.
+
+    Returns:
+        str: 32 characters that look random.
+    """
+    return sha256(f"{game_id}:{join_key}".encode()).hexdigest()[:32]
+
+
+async def _apply(games: GameService, turns: Turns, game_id: str, game_input: GameInput) -> Outcome:
     """Give an input to a game.
 
     Args:
@@ -138,19 +158,16 @@ async def _apply(
         game_input (GameInput): What the player did.
 
     Returns:
-        GameState: The game afterwards.
+        Outcome: The game afterwards, or why the rules refused.
 
     Raises:
-        ProblemError: If the rules refuse it, or the game is gone.
+        ProblemError: If the game is gone.
     """
     try:
         async with turns.at(game_id):
-            outcome = await games.apply(game_id, game_input)
+            return await games.apply(game_id, game_input)
     except GameNotFoundError as error:
         raise no_such_game() from error
-    if isinstance(outcome, Rejected):
-        raise refused(outcome.reason)
-    return outcome.state
 
 
 @router.post(
@@ -170,8 +187,11 @@ async def join(
 ) -> Joined:
     """Join a game with its code and a nickname.
 
+    A phone that has already joined with this key is let back in as the
+    player it was, under the nickname it had then.
+
     Args:
-        wanted (JoinRequest): The code, nickname and extra time.
+        wanted (JoinRequest): The code, nickname, key and extra time.
         request (Request): Has the caller's address.
         store (RedisGameStore): Finds the game.
         games (GameService): Adds the player.
@@ -199,8 +219,8 @@ async def join(
     if game_id is None:
         await guesses.record(address)
         raise no_such_game()
-    identity = PlayerIdentity(game_id=game_id, player_id=uuid4().hex)
-    state = await _apply(
+    identity = PlayerIdentity(game_id=game_id, player_id=_player_id(game_id, wanted.join_key))
+    outcome = await _apply(
         games,
         turns,
         game_id,
@@ -211,16 +231,20 @@ async def join(
             time_allowance=wanted.extra_time,
         ),
     )
-    return Joined(
-        now=now, view=_view(state, identity.player_id), token=tokens.issue(identity, now)
-    )
+    if isinstance(outcome, Rejected):
+        if outcome.reason is not Refusal.ALREADY_JOINED:
+            raise refused(outcome.reason)
+        view = (await look(identity, store, now)).view
+    else:
+        view = _view(outcome.state, identity.player_id)
+    return Joined(now=now, view=view, token=tokens.issue(identity, now))
 
 
 @router.get(
     "/state",
     responses=_problems(HTTPStatus.UNAUTHORIZED, HTTPStatus.NOT_FOUND),
 )
-async def state(identity: Identity, store: Store, now: Now) -> PlayerState:
+async def look(identity: Identity, store: Store, now: Now) -> PlayerState:
     """Show the game to the player asking.
 
     Phones call this every second or two, so it reads Redis only once.
@@ -268,7 +292,7 @@ async def answer(
         ProblemError: If the rules refuse it, the token is no good or
             the game has expired.
     """
-    game = await _apply(
+    outcome = await _apply(
         games,
         turns,
         identity.game_id,
@@ -279,4 +303,6 @@ async def answer(
             option_id=chosen.option_id,
         ),
     )
-    return PlayerState(now=now, view=_view(game, identity.player_id))
+    if isinstance(outcome, Rejected):
+        raise refused(outcome.reason)
+    return PlayerState(now=now, view=_view(outcome.state, identity.player_id))

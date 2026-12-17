@@ -1,5 +1,6 @@
 """Typed settings for the game API, read from environment variables."""
 
+from pathlib import Path
 from typing import Literal, Self
 
 from pydantic import SecretStr, model_validator
@@ -7,6 +8,10 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Anyone can read this, so production refuses to start with it.
 LOCAL_SECRET = "insecure-local-development-only-secret"  # noqa: S105 (not a real secret)
+
+# Where `npm run build` leaves the player page, in a checkout of the
+# repository. The Docker image sets PLAYER_PAGE to its own copy.
+BUILT_PAGE = Path(__file__).parents[4] / "frontend" / "player" / "dist"
 
 # HS256 keys should be at least as long as the hash: 32 bytes.
 MIN_SECRET_LENGTH = 32
@@ -33,6 +38,8 @@ class Settings(BaseSettings):
             Django's, as they share the games.
         player_token_secret (SecretStr): What player tokens are signed
             with. Pydantic hides it if the settings are printed.
+        player_page (Path): The folder that holds the built player
+            page.
     """
 
     # Errors must not repeat the values: one of them is a secret.
@@ -45,6 +52,7 @@ class Settings(BaseSettings):
     redis_timeout_seconds: float = 2.0
     redis_prefix: str = "brainpint"
     player_token_secret: SecretStr = SecretStr(LOCAL_SECRET)
+    player_page: Path = BUILT_PAGE
 
     @model_validator(mode="after")
     def _check_production(self) -> Self:

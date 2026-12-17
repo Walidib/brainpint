@@ -9,6 +9,7 @@ from httpx import AsyncClient
 from redis.asyncio import Redis
 
 from game_api.guesses import MAX_WRONG_CODES, WINDOW_SECONDS
+from game_api.play import _player_id
 from game_api.settings import Settings
 from game_core.events import PlayerJoined
 from game_core.inputs import EndGame
@@ -78,6 +79,38 @@ async def test_a_nickname_is_used_once(stage: Stage) -> None:
     assert (response.status_code, response.json()["reason"]) == (409, "nickname_taken")
 
 
+async def test_joining_again_with_the_same_key_is_the_same_player(stage: Stage) -> None:
+    """A phone that never heard back can simply ask again.
+
+    It gets in even if the game has filled up or started since, and
+    keeps the nickname it joined with.
+
+    Args:
+        stage (Stage): Everything but the phones.
+    """
+    await stage.open(max_players=2)
+    key = "k" * 22
+    lost = await stage.join("Zoë", join_key=key, extra_time=50)
+    await stage.join("Sam")
+    await stage.ask_first_question()
+    await lost.answer("a")
+
+    again = await stage.join("Zoe", join_key=key)
+
+    assert again.joined.status_code == 201
+    view = again.joined.json()["view"]
+    assert (view["nickname"], view["chosen_option_id"]) == ("Zoë", "a")
+    assert await again.view() == view
+    zoe, sam = (await stage.game()).players
+    assert (zoe.nickname, zoe.time_allowance, sam.nickname) == ("Zoë", 50, "Sam")
+    assert key not in zoe.player_id
+
+
+async def test_a_key_means_nothing_in_another_game() -> None:
+    """The game is part of what makes the player's ID."""
+    assert _player_id("game-1", "k" * 22) != _player_id("game-2", "k" * 22)
+
+
 async def test_a_full_game_lets_nobody_else_in(stage: Stage) -> None:
     """The limit comes from the host's plan.
 
@@ -121,7 +154,15 @@ async def test_a_bad_nickname_is_refused(stage: Stage) -> None:
 
 
 @pytest.mark.parametrize(
-    "wrong", [{"extra_time": 75}, {"nickname": None}, {"nickname": "x" * 201}, {"code": "C" * 21}]
+    "wrong",
+    [
+        {"extra_time": 75},
+        {"nickname": None},
+        {"nickname": "x" * 201},
+        {"code": "C" * 21},
+        {"join_key": "guessable"},
+        {"join_key": "k" * 65},
+    ],
 )
 async def test_a_request_of_the_wrong_shape_is_refused(
     stage: Stage, wrong: dict[str, Any]
@@ -144,7 +185,7 @@ async def test_text_that_cannot_be_written_back_is_refused(client: AsyncClient) 
     Args:
         client (AsyncClient): The connection.
     """
-    body = '{"code": "BX4TK", "nickname": "\\ud800"}'
+    body = f'{{"code": "BX4TK", "join_key": "{"k" * 22}", "nickname": "\\ud800"}}'
 
     response = await client.post(
         "/api/join", content=body, headers={"Content-Type": "application/json"}

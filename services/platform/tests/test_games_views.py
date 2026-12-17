@@ -58,7 +58,11 @@ def screen_url(game: Game) -> str:
 
 
 def test_starting_a_game_stores_it_and_shows_the_code_and_qr_code(
-    redis: Redis, host_client: Client, host: User, ready_quiz: Quiz
+    redis: Redis,
+    host_client: Client,
+    host: User,
+    ready_quiz: Quiz,
+    settings: Settings,
 ) -> None:
     """The "done when" of BP-030, from the button to the lobby.
 
@@ -67,7 +71,9 @@ def test_starting_a_game_stores_it_and_shows_the_code_and_qr_code(
         host_client (Client): The host's browser.
         host (User): The host.
         ready_quiz (Quiz): A quiz of two rounds.
+        settings (Settings): Says where phones go to play.
     """
+    settings.PLAYER_URL = "https://play.example.com"
     assertContains(host_client.get(start_url(ready_quiz)), "Open the lobby")
 
     response = host_client.post(start_url(ready_quiz))
@@ -81,8 +87,8 @@ def test_starting_a_game_stores_it_and_shows_the_code_and_qr_code(
     assert [len(round_.questions) for round_ in state.snapshot.rounds] == [2, 1]
     page = host_client.get(screen_url(game))
     assertContains(page, f'<p class="code">{game.code}</p>', html=True)
-    assertContains(page, "testserver/join")
-    join_url = f"http://testserver/join/{game.code}"
+    assertContains(page, "or go to play.example.com/join<")
+    join_url = f"https://play.example.com/join/{game.code}"
     assertContains(page, f'alt="QR code that opens {join_url}"')
     expected = segno.make_qr(join_url).svg_data_uri(scale=8, dark="#000", light="#fff")
     assert page.context["qr"] == expected

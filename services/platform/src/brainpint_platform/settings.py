@@ -172,6 +172,13 @@ REDIS_URL = REDIS_URL or "redis://localhost:6380/0"
 # of real games.
 REDIS_PREFIX = "brainpint"
 
+# Where phones go to play: the game API's address, as the phones see it.
+# The QR code on the big screen is made from it.
+PLAYER_URL = os.environ.get("PLAYER_URL", "")
+if IS_PRODUCTION and not PLAYER_URL:
+    raise ImproperlyConfigured("PLAYER_URL must be set in production")
+PLAYER_URL = (PLAYER_URL or "http://localhost:8001").rstrip("/")
+
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 AUTH_PASSWORD_VALIDATORS = [

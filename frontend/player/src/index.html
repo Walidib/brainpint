@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>Join the quiz | brainpint</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="player.css">
+  <!-- Runs before anything is drawn, so the colours never flash. -->
+  <script src="theme.ts"></script>
+  <script src="main.ts" defer></script>
+</head>
+<body>
+  <svg hidden>
+    <symbol id="right" viewBox="0 0 20 20"><circle cx="10" cy="10" r="10" fill="currentColor"/><path d="M5.5 10.5L8.5 13.5L14.5 7" fill="none" stroke="var(--bg-correct)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="wrong" viewBox="0 0 20 20"><circle cx="10" cy="10" r="10" fill="currentColor"/><path d="M6.5 6.5L13.5 13.5M13.5 6.5L6.5 13.5" fill="none" stroke="var(--bg-wrong)" stroke-width="2.2" stroke-linecap="round"/></symbol>
+  </svg>
+
+  <header>
+    <!-- The same logo as the big screen's, from Figma. -->
+    <span class="logo">
+      <svg viewBox="0 0 48 56" fill="none" stroke="var(--border-strong)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M8 18H40L36 51C35.7333 53 34.6 54 32.6 54H15.4C13.4 54 12.2667 53 12 51L8 18Z" fill="var(--amber-400)"/>
+        <path d="M20 26L19 45" stroke="var(--foam-100)"/>
+        <path d="M7 19C2.5 18.5 2.5 11 8 11C8 4.5 15.5 3.5 17.5 8C19.5 2.5 28 2.5 29 8C31.5 3.5 39 5 38 11C44 10.5 45 19 40 19H7Z" fill="var(--foam-100)"/>
+        <path d="M15 13C17 10.5 19.5 14 22 11.5M26 13C28 10.5 30.5 14 33 11.5" stroke-width="2"/>
+      </svg>
+      <span>brain<span class="pint">pint</span></span>
+    </span>
+    <p id="player" hidden></p>
+  </header>
+
+  <!-- Every screen is here from the start, and the script shows one at
+       a time and fills in the words. Nothing is taken away and made
+       again, so a screen reader or a finger never loses its place. -->
+  <main>
+    <p id="reconnecting" class="notice" hidden>Reconnecting…</p>
+
+    <section id="loading">
+      <p class="quiet">Finding your game…</p>
+      <noscript><p>Turn on JavaScript in your browser to play.</p></noscript>
+    </section>
+
+    <section id="join" hidden>
+      <h1>Join the quiz</h1>
+      <form id="join-form" novalidate>
+        <p id="join-error" class="error" hidden></p>
+        <div class="field">
+          <label for="code">Game code</label>
+          <input id="code" name="code" class="code" required maxlength="20" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="next" aria-describedby="join-error">
+        </div>
+        <div class="field">
+          <label for="nickname">Nickname</label>
+          <input id="nickname" name="nickname" required maxlength="100" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-describedby="nickname-hint join-error">
+          <p id="nickname-hint" class="hint">Everyone in the room will see it.</p>
+        </div>
+        <details>
+          <summary>Need more time to answer?</summary>
+          <fieldset aria-describedby="extra-hint">
+            <legend>Extra time for each question</legend>
+            <p id="extra-hint" class="hint">Nobody else is told.</p>
+            <label class="choice"><input type="radio" name="extra" value="0" checked><span><strong>No extra time</strong></span></label>
+            <label class="choice"><input type="radio" name="extra" value="50"><span><strong>+50% time</strong> 20 seconds becomes 30</span></label>
+            <label class="choice"><input type="radio" name="extra" value="100"><span><strong>+100% time</strong> 20 seconds becomes 40</span></label>
+            <label class="choice"><input type="radio" name="extra" value="200"><span><strong>+200% time</strong> 20 seconds becomes 60</span></label>
+          </fieldset>
+        </details>
+        <button class="button brand" type="submit">Join</button>
+      </form>
+    </section>
+
+    <section id="lobby" class="middle" hidden>
+      <h1>You're in!</h1>
+      <p class="chip" id="lobby-name"></p>
+      <p>Look for your name on the big screen. The quiz will start soon.</p>
+    </section>
+
+    <section id="intro" class="middle" hidden>
+      <p class="round-tag" id="intro-round"></p>
+      <h1 id="intro-title"></h1>
+      <p class="quiet" id="intro-about"></p>
+    </section>
+
+    <section id="question" hidden>
+      <div class="status">
+        <p class="quiet" id="question-number"></p>
+        <p id="timer" class="timer" role="timer">
+          <svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="3.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="18" r="13.5"/><path d="M18 10.5V18L22.5 21"/></svg>
+          <strong id="seconds"></strong> sec
+        </p>
+      </div>
+      <h1 id="prompt"></h1>
+      <ul id="options"></ul>
+      <p id="outcome" class="outcome"></p>
+      <p id="standing" class="quiet"></p>
+    </section>
+
+    <section id="over" class="middle" hidden>
+      <h1 id="over-title"></h1>
+      <p id="over-score" class="score"></p>
+      <button id="again" class="button" type="button">Join another quiz</button>
+    </section>
+  </main>
+
+  <p id="announcer" class="unseen" aria-live="polite" aria-atomic="true"></p>
+
+  <template id="option">
+    <li>
+      <button type="button" class="option" aria-pressed="false">
+        <span class="coaster"></span>
+        <span class="text"></span>
+        <span class="mark"><svg aria-hidden="true"><use/></svg><span class="word"></span></span>
+      </button>
+    </li>
+  </template>
+</body>
+</html>

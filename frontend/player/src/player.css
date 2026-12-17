@@ -1,0 +1,90 @@
+/* The player's phone. The look comes from Figma's phone components
+   (BP-005), in the same tokens as the big screen. 1rem is whatever the
+   player has set as their text size, so everything grows with it. */
+
+@import "../../../services/platform/src/brainpint_platform/static/css/tokens.css";
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; max-width: 30rem; margin: 0 auto; padding: max(var(--space-lg), env(safe-area-inset-top)) var(--space-lg) max(var(--space-xl), env(safe-area-inset-bottom)); color: var(--text-primary); font: 400 1.125rem/1.4 var(--font-text); }
+html { background: var(--bg-canvas); }
+h1, p, ul, fieldset { margin: 0; padding: 0; }
+ul { list-style: none; }
+h1 { font: 600 2rem/1.15 var(--font-display); letter-spacing: -0.03125rem; overflow-wrap: anywhere; }
+.quiet { color: var(--text-secondary); }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+:focus-visible { outline: 0.1875rem solid var(--focus-ring); outline-offset: 0.1875rem; }
+
+header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-lg); min-height: 2.5rem; margin-bottom: var(--space-xl); }
+header p { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-secondary); font: 600 1rem/1.2 var(--font-display); }
+.logo { flex: none; display: flex; align-items: center; gap: var(--space-sm); font: 600 1.5rem/1 var(--font-display); }
+.logo svg { width: 1.625rem; height: 1.875rem; }
+.logo .pint { color: var(--text-link); }
+
+main { flex: 1; display: flex; flex-direction: column; }
+section { display: flex; flex-direction: column; gap: var(--space-xl); }
+.middle { flex: 1; align-items: center; justify-content: center; padding-bottom: var(--space-4xl); text-align: center; }
+.middle h1 { font-size: 2.5rem; }
+.notice { margin-bottom: var(--space-lg); padding: var(--space-sm) var(--space-lg); border-radius: var(--radius-full); background: var(--bg-raised); font-weight: 600; text-align: center; }
+
+.button { min-height: 3.5rem; padding: var(--space-md) var(--space-xl); border: var(--stroke-sticker) solid var(--border-strong); border-radius: var(--radius-md); box-shadow: var(--shadow-sticker); background: var(--bg-surface); color: var(--text-primary); font: 700 1.25rem/1.25 var(--font-text); cursor: pointer; touch-action: manipulation; }
+.button.brand { background: var(--bg-brand); color: var(--text-on-brand); }
+.button:active, .option:not([aria-disabled="true"]):active { transform: translateY(0.1875rem); box-shadow: none; }
+
+/* Join */
+form, .field { display: flex; flex-direction: column; }
+form { gap: var(--space-xl); }
+.field { gap: var(--space-sm); }
+label, legend, summary { font-weight: 600; }
+input:not([type="radio"]) { width: 100%; min-height: 3.5rem; padding: var(--space-md) var(--space-lg); border: var(--stroke-sticker) solid var(--border-strong); border-radius: var(--radius-md); background: var(--bg-surface); color: var(--text-primary); font: 600 1.25rem/1.25 var(--font-text); }
+input.code { font: 600 2rem/1.1 var(--font-display); letter-spacing: 0.125rem; text-transform: uppercase; }
+input[aria-invalid="true"] { border-color: var(--border-wrong) !important; }
+.hint { color: var(--text-secondary); font-size: 1rem; }
+.error { padding: var(--space-md) var(--space-lg); border: 0.125rem solid var(--border-wrong); border-radius: var(--radius-md); background: var(--bg-wrong); color: var(--text-wrong); font-weight: 600; }
+summary { min-height: var(--target-min); padding: var(--space-md) 0; color: var(--text-link); cursor: pointer; }
+legend { padding: 0; }
+fieldset { display: flex; flex-direction: column; gap: var(--space-md); min-width: 0; border: 0; }
+.choice { display: flex; align-items: center; gap: var(--space-md); min-height: var(--target-min); padding: var(--space-md) var(--space-lg); border: 0.125rem solid var(--border-subtle); border-radius: var(--radius-md); background: var(--bg-surface); color: var(--text-secondary); font-weight: 400; cursor: pointer; }
+.choice strong { display: block; color: var(--text-primary); font: 600 1.25rem/1.2 var(--font-display); }
+.choice:has(:checked) { border-color: var(--focus-ring); background: var(--bg-raised); }
+.choice input { flex: none; width: 1.5rem; height: 1.5rem; margin: 0; accent-color: var(--text-primary); }
+
+/* Lobby, round intro and the end */
+.chip, .round-tag { max-width: 100%; border-radius: var(--radius-full); color: var(--text-on-option); overflow-wrap: anywhere; }
+.chip { padding: var(--space-sm) var(--space-xl); background: var(--option-b); font: 600 1.75rem/1.2 var(--font-display); }
+.round-tag { padding: var(--space-sm) var(--space-lg); background: var(--option-c); font: 600 1.25rem/1.2 var(--font-display); text-transform: uppercase; transform: rotate(-4deg); }
+.score { font: 600 1.75rem/1.2 var(--font-display); color: var(--text-secondary); }
+
+/* Question and result */
+#question { gap: var(--space-lg); }
+.status { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); min-height: 3.25rem; }
+.timer { display: flex; align-items: center; gap: var(--space-sm); padding: var(--space-xs) var(--space-lg); border: var(--stroke-sticker) solid var(--border-strong); border-radius: var(--radius-full); background: var(--bg-surface); }
+.timer svg { width: 1.5rem; height: 1.5rem; }
+/* Every digit is as wide as the next, so the timer doesn't wobble. */
+.timer strong { min-width: 2ch; font: 700 1.75rem/1.2 var(--font-display); font-variant-numeric: tabular-nums; text-align: center; }
+.timer.urgent { border-color: var(--border-wrong); background: var(--bg-wrong); color: var(--text-wrong); }
+#prompt { font: 700 1.5rem/1.25 var(--font-text); letter-spacing: 0; }
+#prompt.long { font-size: 1.25rem; }
+#options { display: flex; flex-direction: column; gap: var(--space-lg); }
+.option { display: flex; align-items: center; gap: var(--space-md); width: 100%; min-height: 4.25rem; padding: var(--space-md) var(--space-lg); border: var(--stroke-sticker) solid var(--border-strong); border-radius: var(--radius-md); box-shadow: var(--shadow-sticker); background: var(--bg-surface); color: var(--text-primary); font: 600 1.25rem/1.25 var(--font-text); text-align: left; cursor: pointer; touch-action: manipulation; }
+.option[aria-disabled="true"] { box-shadow: none; cursor: default; }
+.option .text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.option .mark { flex: none; display: flex; align-items: center; gap: var(--space-xs); font-size: 1rem; }
+.option .mark svg { width: 1.25rem; height: 1.25rem; }
+/* Beside a long answer, the mark would squeeze the words and move the
+   buttons below just as someone taps. It sits on the corner instead. */
+.option.long { position: relative; }
+.option.long .mark:not(:has(.word:empty)) { position: absolute; top: -0.875rem; right: var(--space-md); padding: 0 var(--space-sm); border: 0.125rem solid currentColor; border-radius: var(--radius-full); background: inherit; }
+.option.chosen { background: var(--bg-brand); color: var(--text-on-brand); }
+.option.right { border-color: var(--border-correct); background: var(--bg-correct); color: var(--text-correct); }
+.option.wrong { border-color: var(--border-wrong); background: var(--bg-wrong); color: var(--text-wrong); }
+.option.faded { border-color: var(--border-subtle); color: var(--text-secondary); }
+.coaster { flex: none; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border: var(--stroke-sticker) solid var(--ink-900); border-radius: var(--radius-full); color: var(--text-on-option); font: 600 1.5rem/1 var(--font-display); }
+.coaster.a { background: var(--option-a); }
+.coaster.b { background: var(--option-b); }
+.coaster.c { background: var(--option-c); }
+.coaster.d { background: var(--option-d); }
+.outcome { min-height: 2.25rem; font: 600 1.75rem/1.2 var(--font-display); text-align: center; }
+.outcome.good { color: var(--border-correct); }
+#standing { text-align: center; }

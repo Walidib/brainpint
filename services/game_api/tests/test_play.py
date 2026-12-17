@@ -287,7 +287,8 @@ async def test_a_redis_that_is_down_asks_phones_to_try_again() -> None:
         app.router.lifespan_context(app),
         AsyncClient(transport=ASGITransport(app), base_url="http://test") as client,
     ):
-        response = await client.post("/api/join", json={"code": "BX4TK", "nickname": "Zoë"})
+        wanted = {"code": "BX4TK", "nickname": "Zoë", "join_key": "k" * 22}
+        response = await client.post("/api/join", json=wanted)
 
     assert reason(response) == (503, "unavailable")
     assert response.headers["Retry-After"] == "1"

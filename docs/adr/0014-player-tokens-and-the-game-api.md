@@ -26,7 +26,7 @@ has, the rules refuse answers, and a day later the game is gone.
 
 **The token travels in the `Authorization` header,** not a cookie. Other
 sites can't make a browser send it, so it needs no CSRF protection.
-BP-035 decides where the phone keeps it.
+ADR 0017 says where the phone keeps it.
 
 **Three endpoints.** `POST /api/join`, `GET /api/state` and
 `PUT /api/answer`. Each returns the player's view, so a phone needn't
@@ -53,8 +53,8 @@ settles clashes between copies.
 - A token can't be cancelled before it ends. Removing a player (after
   the MVP) works anyway, as someone who isn't in the game is refused.
 - Changing the secret signs out every player.
-- If the reply to a join is lost, trying again says the nickname is
-  taken. BP-035 should send a key that makes joining safe to repeat.
+- If the reply to a join is lost, the phone tries again with the same
+  key and is let back in (ADR 0017).
 - Someone guessing codes on a pub's Wi-Fi can stop others there joining
   for up to a minute.
 - Addresses are kept in Redis for a minute. The access log is off, as it

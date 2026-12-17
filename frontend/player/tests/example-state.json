@@ -1,0 +1,35 @@
+{
+  "now": "2026-12-17T20:00:00Z",
+  "view": {
+    "version": 7,
+    "phase": "question_open",
+    "nickname": "Zoë",
+    "round": {
+      "number": 1,
+      "count": 2,
+      "title": "Warm up",
+      "category": "Sports",
+      "questions": 2,
+      "seconds": 15
+    },
+    "question": {
+      "question_id": "q1",
+      "number": 1,
+      "count": 2,
+      "kind": "multiple_choice",
+      "prompt": "How many players does a netball team have on court?",
+      "options": [
+        { "letter": "A", "option_id": "a", "text": "Seven" },
+        { "letter": "B", "option_id": "b", "text": "Five" },
+        { "letter": "C", "option_id": "c", "text": "Nine" },
+        { "letter": "D", "option_id": "d", "text": "Eleven" }
+      ],
+      "correct_option_id": null
+    },
+    "answer_by": "2026-12-17T20:00:15Z",
+    "chosen_option_id": null,
+    "correct": null,
+    "score": 0,
+    "rank": 1
+  }
+}

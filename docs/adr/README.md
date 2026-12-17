@@ -25,3 +25,4 @@ mark the old one "Superseded by NNNN".
 | [0014](0014-player-tokens-and-the-game-api.md) | Player tokens, and how phones talk to the game API | Accepted |
 | [0015](0015-game-alarms-in-redis.md) | Game timers are alarms in Redis, watched by a worker | Accepted |
 | [0016](0016-big-screen-polls-for-html.md) | The big screen polls for ready-made HTML | Accepted |
+| [0017](0017-a-typescript-player-page.md) | The player page is TypeScript, served by the game API | Accepted |

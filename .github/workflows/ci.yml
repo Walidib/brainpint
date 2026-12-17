@@ -96,6 +96,34 @@ jobs:
           name: coverage-xml
           path: coverage.xml
 
+  player:
+    name: Player page (TypeScript)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend/player
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: frontend/player/package-lock.json
+
+      # No package needs its install script to run, so none may.
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Check the types
+        run: npm run check
+
+      - name: Run the tests
+        run: npm test
+
+      - name: Build the page
+        run: npm run build
+
   compose:
     name: Docker images and health checks
     runs-on: ubuntu-latest
@@ -111,6 +139,9 @@ jobs:
         run: |
           curl -fsS http://localhost:8080/healthz
           curl -fsS http://localhost:8081/healthz
+
+      - name: Check that phones get the player page
+        run: curl -fsS http://localhost:8081/join | grep --quiet /assets/main-
 
       - name: Show logs on failure
         if: ${{ failure() }}

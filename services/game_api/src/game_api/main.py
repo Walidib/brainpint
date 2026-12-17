@@ -10,7 +10,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from redis.asyncio import Redis
 
-from game_api import health, play
+from game_api import health, page, play
 from game_api.problems import add_problem_handlers
 from game_api.settings import Settings
 from game_api.turns import Turns
@@ -57,4 +57,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     add_problem_handlers(app)
     app.include_router(health.router)
     app.include_router(play.router)
+    app.include_router(page.router)
+    app.mount("/assets", page.Assets(settings.player_page))
     return app
