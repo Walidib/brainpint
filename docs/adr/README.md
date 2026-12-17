@@ -26,3 +26,4 @@ mark the old one "Superseded by NNNN".
 | [0015](0015-game-alarms-in-redis.md) | Game timers are alarms in Redis, watched by a worker | Accepted |
 | [0016](0016-big-screen-polls-for-html.md) | The big screen polls for ready-made HTML | Accepted |
 | [0017](0017-a-typescript-player-page.md) | The player page is TypeScript, served by the game API | Accepted |
+| [0018](0018-results-saved-by-a-worker.md) | A worker saves each game's results; nicknames go after 90 days | Accepted |

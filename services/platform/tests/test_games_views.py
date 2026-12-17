@@ -431,6 +431,7 @@ def test_every_screen_of_a_game_can_be_shown(
     assertContains(response, "Zoë wins! 🎉")
     assertContains(response, "3 pts")
     assertContains(response, f'href="{start_url(ready_quiz)}"')
+    assertContains(response, f'href="{reverse("games:result", kwargs={"pk": game.pk})}"')
 
 
 def test_the_big_screen_copes_with_trouble(
