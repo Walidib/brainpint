@@ -2,25 +2,9 @@
 
 import pytest
 from game_driver import Driver
+from game_strategies import playable_snapshot
 
-from game_core.snapshot import GameSettings, GameSnapshot, Option, Question, Round
-
-
-def _question(question_id: str) -> Question:
-    """Build a question whose right answer is always option "a".
-
-    Args:
-        question_id (str): Its ID.
-
-    Returns:
-        Question: A question with the options "a", "b" and "c".
-    """
-    return Question(
-        question_id=question_id,
-        prompt=f"What is the answer to {question_id}?",
-        options=tuple(Option(option_id=letter, text=letter.upper()) for letter in "abc"),
-        correct_option_id="a",
-    )
+from game_core.snapshot import GameSnapshot
 
 
 @pytest.fixture
@@ -30,20 +14,7 @@ def snapshot() -> GameSnapshot:
     Returns:
         GameSnapshot: A timed game with 20 seconds per question.
     """
-    return GameSnapshot(
-        game_id="game-1",
-        code="ABCD",
-        rounds=(
-            Round(
-                round_id="r1",
-                title="Music",
-                category="music",
-                questions=(_question("q1"), _question("q2")),
-            ),
-            Round(round_id="r2", title="Film", category="film", questions=(_question("q3"),)),
-        ),
-        settings=GameSettings(seconds_per_question=20, max_players=4),
-    )
+    return playable_snapshot()
 
 
 @pytest.fixture

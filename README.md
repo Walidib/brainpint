@@ -11,6 +11,7 @@ One repository, one [uv](https://docs.astral.sh/uv/) workspace:
 | Path | What it is |
 |---|---|
 | `packages/game_core/` | The game rules in plain, typed Python, with no framework |
+| `packages/adapters/` | Redis (later Kafka and AWS) behind the game core's interfaces, shared by the services |
 | `services/platform/` | Django: hosts, question bank, quiz builder, game history, billing, admin |
 | `services/game_api/` | FastAPI: joining a game, the current state, answers |
 | `services/workers/` | The game runner and event consumers |

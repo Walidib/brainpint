@@ -18,6 +18,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     --mount=type=bind,source=uv.lock,target=uv.lock \
     --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
     --mount=type=bind,source=packages/game_core/pyproject.toml,target=packages/game_core/pyproject.toml \
+    --mount=type=bind,source=packages/adapters/pyproject.toml,target=packages/adapters/pyproject.toml \
     --mount=type=bind,source=services/platform/pyproject.toml,target=services/platform/pyproject.toml \
     --mount=type=bind,source=services/game_api/pyproject.toml,target=services/game_api/pyproject.toml \
     --mount=type=bind,source=services/workers/pyproject.toml,target=services/workers/pyproject.toml \

@@ -1,4 +1,4 @@
-"""Hypothesis strategies: random quizzes, and random games of them.
+"""A sample game, and Hypothesis strategies for random ones.
 
 A game is drawn one input at a time, looking at the state so far. That
 lets it aim at the moments where mistakes hide, such as a millisecond
@@ -59,6 +59,47 @@ _LIKELY: dict[Phase, list[type[GameInput]]] = {
     Phase.FINISHED: [Tick, JoinGame, StartGame, SubmitAnswer, Advance, EndGame],
     Phase.CANCELLED: [Tick, JoinGame, StartGame, SubmitAnswer, Advance, EndGame],
 }
+
+
+def _sample_question(question_id: str) -> Question:
+    """Build a question whose right answer is always option "a".
+
+    Args:
+        question_id (str): Its ID.
+
+    Returns:
+        Question: A question with the options "a", "b" and "c".
+    """
+    return Question(
+        question_id=question_id,
+        prompt=f"What is the answer to {question_id}?",
+        options=tuple(Option(option_id=letter, text=letter.upper()) for letter in "abc"),
+        correct_option_id="a",
+    )
+
+
+def playable_snapshot() -> GameSnapshot:
+    """Build a small game: two questions, then a round of one.
+
+    Returns:
+        GameSnapshot: A timed game with 20 seconds per question.
+    """
+    return GameSnapshot(
+        game_id="game-1",
+        code="ABCD",
+        rounds=(
+            Round(
+                round_id="r1",
+                title="Music",
+                category="music",
+                questions=(_sample_question("q1"), _sample_question("q2")),
+            ),
+            Round(
+                round_id="r2", title="Film", category="film", questions=(_sample_question("q3"),)
+            ),
+        ),
+        settings=GameSettings(seconds_per_question=20, max_players=4),
+    )
 
 
 @dataclass(frozen=True)

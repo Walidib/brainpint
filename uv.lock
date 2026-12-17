@@ -5,6 +5,7 @@ requires-python = "==3.14.*"
 [manifest]
 members = [
     "brainpint",
+    "brainpint-adapters",
     "brainpint-game-api",
     "brainpint-game-core",
     "brainpint-platform",
@@ -119,6 +120,7 @@ name = "brainpint"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
+    { name = "brainpint-adapters" },
     { name = "brainpint-game-api" },
     { name = "brainpint-game-core" },
     { name = "brainpint-platform" },
@@ -140,6 +142,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "brainpint-adapters", editable = "packages/adapters" },
     { name = "brainpint-game-api", editable = "services/game_api" },
     { name = "brainpint-game-core", editable = "packages/game_core" },
     { name = "brainpint-platform", editable = "services/platform" },
@@ -157,6 +160,23 @@ dev = [
     { name = "pytest-cov", specifier = ">=7.1.0" },
     { name = "pytest-django", specifier = ">=4.14.0" },
     { name = "ruff", specifier = ">=0.17.6" },
+]
+
+[[package]]
+name = "brainpint-adapters"
+version = "0.1.0"
+source = { editable = "packages/adapters" }
+dependencies = [
+    { name = "brainpint-game-core" },
+    { name = "pydantic" },
+    { name = "redis" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "brainpint-game-core", editable = "packages/game_core" },
+    { name = "pydantic", specifier = ">=2.13.0" },
+    { name = "redis", specifier = ">=8.2.0" },
 ]
 
 [[package]]
