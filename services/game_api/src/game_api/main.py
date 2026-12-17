@@ -10,8 +10,10 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from redis.asyncio import Redis
 
-from game_api import health
+from game_api import health, play
+from game_api.problems import add_problem_handlers
 from game_api.settings import Settings
+from game_api.turns import Turns
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -50,5 +52,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             await redis.aclose()
 
     app = FastAPI(title="brainpint game API", version="0.1.0", lifespan=lifespan)
+    app.state.settings = settings
+    app.state.turns = Turns()
+    add_problem_handlers(app)
     app.include_router(health.router)
+    app.include_router(play.router)
     return app

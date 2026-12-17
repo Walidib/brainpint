@@ -4,8 +4,11 @@ version = "0.1.0"
 description = "brainpint's FastAPI game API: joining a game, the current game state and submitting answers."
 requires-python = ">=3.14,<3.15"
 dependencies = [
+    "brainpint-adapters",
+    "brainpint-game-core",
     "fastapi>=0.165.0",
     "pydantic-settings>=2.16.3",
+    "pyjwt>=2.10",
     "redis>=8.2.0",
     "uvicorn[standard]>=0.55.0",
 ]

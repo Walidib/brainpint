@@ -62,6 +62,7 @@ services:
       dockerfile: services/game_api/Dockerfile
       target: runtime
     environment:
+      BRAINPINT_ENV: development
       REDIS_URL: redis://redis:6379/0
     ports:
       - "127.0.0.1:${GAME_API_PORT:-8081}:8000"

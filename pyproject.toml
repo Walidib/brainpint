@@ -101,6 +101,7 @@ mypy_path = [
     "services/game_api/src",
     "services/workers/src",
     "packages/game_core/tests",  # for the helpers other tests share
+    "services/game_api/tests/helpers",
 ]
 # django-stubs teaches mypy about models, settings and querysets; pydantic's
 # plugin does the same for settings classes and models.
@@ -121,7 +122,7 @@ testpaths = [
 ]
 # Lets tests import the game core's shared helpers, such as the driver
 # and the contracts every adapter must pass.
-pythonpath = ["packages/game_core/tests"]
+pythonpath = ["packages/game_core/tests", "services/game_api/tests/helpers"]
 # importlib mode lets each package keep its own tests/ folder without clashes.
 addopts = ["--import-mode=importlib", "--strict-markers", "--strict-config", "-ra"]
 xfail_strict = true

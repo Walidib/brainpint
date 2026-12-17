@@ -1,11 +1,12 @@
 """The game API's health check."""
 
-from typing import Annotated, Literal
+from typing import Literal
 
-from fastapi import APIRouter, Depends, Request, Response, status
+from fastapi import APIRouter, Response, status
 from pydantic import BaseModel
-from redis.asyncio import Redis
 from redis.exceptions import RedisError
+
+from game_api.dependencies import RedisClient
 
 router = APIRouter(tags=["health"])
 
@@ -24,25 +25,11 @@ class Health(BaseModel):
     redis: Literal["ok", "unavailable"]
 
 
-def get_redis(request: Request) -> Redis:
-    """Give a route the Redis client opened when the app started.
-
-    Args:
-        request (Request): The incoming request, whose app holds the
-            client in `app.state.redis`.
-
-    Returns:
-        Redis: The app's shared asyncio Redis client.
-    """
-    redis: Redis = request.app.state.redis
-    return redis
-
-
 @router.get(
     "/healthz",
     responses={status.HTTP_503_SERVICE_UNAVAILABLE: {"model": Health}},
 )
-async def healthz(redis: Annotated[Redis, Depends(get_redis)], response: Response) -> Health:
+async def healthz(redis: RedisClient, response: Response) -> Health:
     """Report whether the game API is up and can reach Redis.
 
     Load balancers, Kubernetes probes and Docker health checks call

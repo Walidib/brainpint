@@ -2,14 +2,14 @@
 
 One short record per significant decision, especially anything that
 affects cost. Copy [template.md](template.md) to the next number
-(`0014-short-title.md`), fill it in, and keep it to a page.
+(`0015-short-title.md`), fill it in, and keep it to a page.
 
 A record is never edited to change its decision: write a new one and
 mark the old one "Superseded by NNNN".
 
 | No. | Decision | Status |
 |---|---|---|
-| [0001](0001-django-and-fastapi-split.md) | Django for the platform, FastAPI for the game | Accepted |
+| [0001](0001-django-and-fastapi-split.md) | Django for the platform, FastAPI for the game | Accepted; who signs player tokens superseded by 0014 |
 | [0002](0002-ports-and-adapters.md) | Ports and adapters around the game core | Accepted |
 | [0003](0003-polling-before-websockets.md) | Polling before WebSockets | Accepted |
 | [0004](0004-aws-account-structure.md) | AWS accounts: an organisation with separate management and dev accounts | Accepted |
@@ -22,3 +22,4 @@ mark the old one "Superseded by NNNN".
 | [0011](0011-three-seconds-to-change-an-answer.md) | Three seconds to change an answer before a question closes early | Accepted |
 | [0012](0012-ports-and-the-game-service.md) | The ports, and one service that plays stored games | Accepted; where adapters live superseded by 0013 |
 | [0013](0013-games-in-redis-opened-by-django.md) | Games live in Redis, and Django opens them | Accepted |
+| [0014](0014-player-tokens-and-the-game-api.md) | Player tokens, and how phones talk to the game API | Accepted |

@@ -1,6 +1,6 @@
 # 0001: Django for the platform, FastAPI for the game
 
-- **Status:** Accepted
+- **Status:** Accepted; who signs player tokens superseded by 0014
 - **Date:** 2026-12-02
 - **Task:** BP-003
 

@@ -47,4 +47,5 @@ EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
     CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2)"]
 
-CMD ["uvicorn", "game_api.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000"]
+# The access log would record every player's internet address, so it's off.
+CMD ["uvicorn", "game_api.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
