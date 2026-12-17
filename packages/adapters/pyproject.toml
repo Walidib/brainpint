@@ -1,0 +1,17 @@
+[project]
+name = "brainpint-adapters"
+version = "0.1.0"
+description = "Adapters that connect brainpint's game core to real technology, shared by the services: Redis today."
+requires-python = ">=3.14,<3.15"
+dependencies = [
+    "brainpint-game-core",
+    "pydantic>=2.13.0",
+    "redis>=8.2.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.9,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "brainpint_adapters"
