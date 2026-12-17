@@ -45,9 +45,11 @@ def settings() -> Settings:
     """Keep the test's games apart from real ones.
 
     Returns:
-        Settings: The usual ones, with a key prefix of its own.
+        Settings: The usual ones, with a key prefix of its own. They
+            wait longer for Redis, as Docker can stall for seconds on
+            a busy laptop, and that isn't what these tests are about.
     """
-    return Settings(redis_prefix=f"test-{uuid4().hex}")
+    return Settings(redis_prefix=f"test-{uuid4().hex}", redis_timeout_seconds=30)
 
 
 @pytest.fixture
