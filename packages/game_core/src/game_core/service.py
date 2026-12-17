@@ -5,6 +5,8 @@ a Lambda, gives it to `GameService`. Loading, saving, announcing and
 setting the next alarm are then done the same way every time.
 """
 
+import asyncio
+import random
 from datetime import datetime
 
 from game_core.events import GameCreated
@@ -19,6 +21,11 @@ from game_core.timing import next_deadline
 # failure means somebody else's answer was saved, so a full room of
 # phones sorts itself out in far fewer goes than this.
 MAX_ATTEMPTS = 50
+
+# The longest wait before trying again. Each wait is a random part of
+# it. Without one, two servers can fall into step, and the same one
+# loses every time.
+LONGEST_PAUSE_SECONDS = 0.02
 
 
 class GameNotFoundError(Exception):
@@ -116,6 +123,8 @@ class GameService:
                 try:
                     await self._store.save(outcome.state, replacing=state.version)
                 except StaleGameError:
+                    pause = random.uniform(0, LONGEST_PAUSE_SECONDS)  # noqa: S311 (no secret)
+                    await asyncio.sleep(pause)
                     continue
             # The alarm comes first: if what follows fails, the game
             # still goes on. It is set even if nothing changed, because
