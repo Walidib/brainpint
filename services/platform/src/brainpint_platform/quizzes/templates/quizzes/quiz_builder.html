@@ -7,4 +7,5 @@
   <p><a href="{% url 'quizzes:list' %}">Back to your quizzes</a></p>
   {% include "quizzes/_settings.html" %}
   {% include "quizzes/_rounds.html" %}
+  <p><a class="button" href="{% url 'games:start' quiz_pk=quiz.pk %}">Start a game</a></p>
 {% endblock %}

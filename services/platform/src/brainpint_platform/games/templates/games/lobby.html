@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+
+{% block title %}Join {{ game.title }}{% endblock %}
+{% block body_class %}wide{% endblock %}
+
+{% block content %}
+  {# A plain version; BP-034 turns it into the big screen from Figma. #}
+  <div class="lobby">
+    <h1>{{ game.title }}</h1>
+    {% if game.venue %}<p>at {{ game.venue }}</p>{% endif %}
+    <p>Scan the QR code, or go to <strong>{{ join_address }}</strong> and type this code:</p>
+    <p class="code">{{ game.code }}</p>
+    <img src="{{ qr }}" alt="QR code that opens {{ join_url }}">
+  </div>
+{% endblock %}

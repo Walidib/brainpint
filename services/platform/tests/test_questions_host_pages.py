@@ -25,21 +25,6 @@ HTMX = {"HX-Request": "true"}
 
 
 @pytest.fixture
-def host_client(client: Client, host: User) -> Client:
-    """Sign the host in to the test client.
-
-    Args:
-        client (Client): Django's test client.
-        host (User): The Red Lion's owner.
-
-    Returns:
-        Client: The same client, signed in.
-    """
-    client.force_login(host)
-    return client
-
-
-@pytest.fixture
 def own_pack(organisation: Organisation, host: User) -> Pack:
     """Create a pack belonging to the host's organisation.
 

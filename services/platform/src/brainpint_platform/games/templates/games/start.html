@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+
+{% block title %}Start {{ quiz.title }}{% endblock %}
+
+{% block content %}
+  <p><a href="{% url 'quizzes:builder' pk=quiz.pk %}">Back to the quiz</a></p>
+  <h1>Start {{ quiz.title }}</h1>
+  {% if problems %}
+    <div class="problems">
+      <p>This quiz isn't ready to play:</p>
+      <ul>
+        {% for problem in problems %}<li>{{ problem }}</li>{% endfor %}
+      </ul>
+    </div>
+  {% else %}
+    <p>This opens a lobby with a code for players to join. The questions don't start yet, and changing the quiz won't change this game.</p>
+    <form method="post" novalidate>
+      {% csrf_token %}
+      {{ form }}
+      <button type="submit">Open the lobby</button>
+    </form>
+  {% endif %}
+{% endblock %}

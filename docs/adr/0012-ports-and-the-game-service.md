@@ -1,6 +1,6 @@
 # 0012: The ports, and one service that plays stored games
 
-- **Status:** Accepted
+- **Status:** Accepted; where adapters live superseded by 0013
 - **Date:** 2026-12-14
 - **Task:** BP-023
 

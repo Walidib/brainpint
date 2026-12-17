@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+
+{% block title %}{{ game.title }}{% endblock %}
+
+{% block content %}
+  <h1>This game is over</h1>
+  <p>{{ game.title }} was opened on {{ game.created_at|date:"j F Y" }}. A game is kept for a day after the last thing that happens in it.</p>
+  <p><a href="{% url 'quizzes:list' %}">Go to your quizzes</a></p>
+{% endblock %}

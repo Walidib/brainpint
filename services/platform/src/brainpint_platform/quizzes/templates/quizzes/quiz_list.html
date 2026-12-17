@@ -15,6 +15,7 @@
             {{ quiz.question_count }} question{{ quiz.question_count|pluralize }},
             {{ quiz.seconds_per_question }} seconds each
           </p>
+          <p><a href="{% url 'games:start' quiz_pk=quiz.pk %}" aria-label="Start a game of {{ quiz.title }}">Start a game</a></p>
         </li>
       {% endfor %}
     </ul>

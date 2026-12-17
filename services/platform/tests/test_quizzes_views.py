@@ -14,7 +14,7 @@ from django.test import Client
 from django.test.utils import CaptureQueriesContext
 from pytest_django.asserts import assertContains, assertNotContains, assertRedirects
 
-from brainpint_platform.accounts.models import Membership, Organisation, User
+from brainpint_platform.accounts.models import Organisation, User
 from brainpint_platform.questions.models import Category, Pack, Question
 from brainpint_platform.quizzes.models import (
     MAX_QUESTIONS_PER_ROUND,
@@ -32,40 +32,6 @@ type MakeQuestion = Callable[..., Question]
 
 # The header HTMX adds to every request it makes.
 HTMX = {"HX-Request": "true"}
-
-
-@pytest.fixture
-def host_client(client: Client, host: User) -> Client:
-    """Sign the host in to the test client.
-
-    Args:
-        client (Client): Django's test client.
-        host (User): The Red Lion's owner.
-
-    Returns:
-        Client: The same client, signed in.
-    """
-    client.force_login(host)
-    return client
-
-
-@pytest.fixture
-def rival_client(db: None) -> Client:
-    """Sign in a host from another organisation.
-
-    Args:
-        db (None): Database access.
-
-    Returns:
-        Client: A new client, signed in as The Crown's owner.
-    """
-    rival = User.objects.create_user("kim@crown.test")
-    Membership.objects.create(
-        user=rival, organisation=Organisation.objects.create(name="The Crown")
-    )
-    client = Client()
-    client.force_login(rival)
-    return client
 
 
 def url(quiz: Quiz, path: str = "") -> str:

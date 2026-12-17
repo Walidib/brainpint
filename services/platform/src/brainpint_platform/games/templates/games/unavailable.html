@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+
+{% block title %}Try again{% endblock %}
+
+{% block content %}
+  <h1>We can't reach your games just now</h1>
+  <p>Nothing is wrong with your quiz. Wait a moment, then try again.</p>
+  <p><a href="{% url 'quizzes:list' %}">Go to your quizzes</a></p>
+{% endblock %}

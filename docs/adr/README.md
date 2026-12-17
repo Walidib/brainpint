@@ -2,7 +2,7 @@
 
 One short record per significant decision, especially anything that
 affects cost. Copy [template.md](template.md) to the next number
-(`0013-short-title.md`), fill it in, and keep it to a page.
+(`0014-short-title.md`), fill it in, and keep it to a page.
 
 A record is never edited to change its decision: write a new one and
 mark the old one "Superseded by NNNN".
@@ -20,4 +20,5 @@ mark the old one "Superseded by NNNN".
 | [0009](0009-curated-packs-from-an-opentdb-snapshot.md) | Curated packs from an Open Trivia Database snapshot in the repo | Accepted |
 | [0010](0010-hosts-publish-their-own-questions.md) | Hosts publish their own questions | Accepted |
 | [0011](0011-three-seconds-to-change-an-answer.md) | Three seconds to change an answer before a question closes early | Accepted |
-| [0012](0012-ports-and-the-game-service.md) | The ports, and one service that plays stored games | Accepted |
+| [0012](0012-ports-and-the-game-service.md) | The ports, and one service that plays stored games | Accepted; where adapters live superseded by 0013 |
+| [0013](0013-games-in-redis-opened-by-django.md) | Games live in Redis, and Django opens them | Accepted |
