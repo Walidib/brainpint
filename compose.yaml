@@ -1,5 +1,6 @@
-# Local services for development: PostgreSQL, Redis, the Django platform and
-# the FastAPI game API. Start everything with: docker compose up --build
+# Local services for development: PostgreSQL, Redis, the Django platform, its
+# results worker, the FastAPI game API and the game runner.
+# Start everything with: docker compose up --build
 # Or only the databases, to run the apps with uv on your Mac:
 #   docker compose up -d postgres redis
 #
@@ -70,6 +71,36 @@ services:
       # Only this Mac can connect, unless .env says otherwise.
       - "${GAME_API_HOST:-127.0.0.1}:${GAME_API_PORT:-8081}:8000"
     depends_on:
+      redis:
+        condition: service_healthy
+
+  # Saves each game's results to PostgreSQL when it ends, and deletes
+  # leaderboards after 90 days. The platform's image, another command.
+  results:
+    build:
+      context: .
+      dockerfile: services/platform/Dockerfile
+      target: runtime
+    command: ["python", "-m", "django", "record_results"]
+    environment:
+      BRAINPINT_ENV: development
+      DATABASE_URL: postgresql://${POSTGRES_USER:-brainpint}:${POSTGRES_PASSWORD:-brainpint}@postgres:5432/${POSTGRES_DB:-brainpint}
+      REDIS_URL: redis://redis:6379/0
+    healthcheck:
+      # It touches this file after each read of the stream, at least
+      # every 5 seconds, so an old file means it is stuck.
+      test:
+        - CMD
+        - python
+        - -c
+        - "import os, sys, time; sys.exit(time.time() - os.path.getmtime('/tmp/brainpint-results-alive') > 30)"
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+    depends_on:
+      postgres:
+        condition: service_healthy
       redis:
         condition: service_healthy
 

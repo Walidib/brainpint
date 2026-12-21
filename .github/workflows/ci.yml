@@ -130,10 +130,17 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # Builds both images, starts the whole stack and waits until every
+      # Builds the images, starts the stack and waits until each
       # container's health check passes; then checks /healthz from outside.
+      # The results worker is only healthy once the database is migrated.
       - name: Start the Compose stack
-        run: docker compose up --build --detach --wait --wait-timeout 120
+        run: docker compose up --build --detach --wait --wait-timeout 120 platform game_api game_runner
+
+      - name: Migrate the database
+        run: docker compose exec -T platform python -m django migrate --noinput
+
+      - name: Start the results worker
+        run: docker compose up --build --detach --wait --wait-timeout 90 results
 
       - name: Check both health endpoints
         run: |

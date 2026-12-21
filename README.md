@@ -35,7 +35,7 @@ Locally the site is served as `brainpint.local`. Map it to your machine once by 
 ```bash
 uv sync                         # install every workspace member and the dev tools
 uv run pre-commit install       # run ruff, mypy and gitleaks on each commit
-docker compose up --build       # PostgreSQL, Redis, the platform, the game API and the game runner
+docker compose up --build       # PostgreSQL, Redis, the platform and its results worker, the game API and the game runner
 ```
 
 Each service answers a health check:
@@ -43,7 +43,7 @@ Each service answers a health check:
 - Platform (Django): <http://brainpint.local:8080/healthz>
 - Game API (FastAPI): <http://brainpint.local:8081/healthz>
 - Players join at <http://brainpint.local:8081/join>
-- Game runner: it has no web address, so `docker compose ps` shows its health
+- Game runner and results worker: they have no web address, so `docker compose ps` shows their health
 
 To work on the apps with auto-reload, start only the databases and run the apps with uv. They are then at <http://brainpint.local:8000> and <http://brainpint.local:8001>:
 
@@ -52,6 +52,7 @@ docker compose up -d postgres redis
 uv run services/platform/manage.py runserver
 uv run uvicorn game_api.main:create_app --factory --reload --port 8001
 uv run python -m workers.game_runner    # moves games on when their timers run out
+uv run services/platform/manage.py record_results   # saves each game's results when it ends
 ```
 
 The game API also sends phones the player page, which has to be built first (Docker does this by itself). From `frontend/player`:

@@ -1,4 +1,5 @@
 <p class="actions">
   <a class="button" href="{% url 'quizzes:list' %}">Back to my quizzes</a>
+  {% if screen.stage == "final" %}<a class="button" href="{% url 'games:result' pk=game.pk %}">See the results</a>{% endif %}
   {% if game.quiz_id %}<a class="button brand" href="{% url 'games:start' quiz_pk=game.quiz_id %}">Play again</a>{% endif %}
 </p>

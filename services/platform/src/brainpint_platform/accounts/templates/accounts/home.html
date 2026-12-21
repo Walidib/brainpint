@@ -8,5 +8,6 @@
   {% if user.organisation %}
     <p><a href="{% url 'quizzes:list' %}">Your quizzes</a></p>
     <p><a href="{% url 'questions:packs' %}">Your questions</a></p>
+    <p><a href="{% url 'games:history' %}">Past games</a></p>
   {% endif %}
 {% endblock %}

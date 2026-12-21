@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+
+{% block title %}Past games{% endblock %}
+
+{% block content %}
+  <h1>Past games</h1>
+  {% if page.object_list %}
+    <ul class="cards">
+      {% for game in page %}
+        <li>
+          <a href="{% url 'games:result' pk=game.pk %}">{{ game.title }}</a>
+          <p>
+            <time datetime="{{ game.ended_at|date:'c' }}">{{ game.ended_at|date:"j M Y, H:i" }}</time>{% if game.venue %} at {{ game.venue }}{% endif %}
+          </p>
+          {% if game.outcome == "cancelled" %}
+            <p>Ended early</p>
+          {% else %}
+            <p>
+              {{ game.player_count }} player{{ game.player_count|pluralize }}{% if game.winners %},
+              won by {% for row in game.winners %}{{ row.nickname }}{% if not forloop.last %} and {% endif %}{% endfor %}
+              with {{ game.top_score }} point{{ game.top_score|pluralize }}{% endif %}
+            </p>
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+    {% if page.has_other_pages %}
+      <nav aria-label="Pages" class="actions">
+        {% if page.has_previous %}<a href="?page={{ page.previous_page_number }}">Newer games</a>{% endif %}
+        <span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+        {% if page.has_next %}<a href="?page={{ page.next_page_number }}">Older games</a>{% endif %}
+      </nav>
+    {% endif %}
+  {% else %}
+    <p>No games have ended yet. A game shows here a few seconds after its last question.</p>
+  {% endif %}
+{% endblock %}
